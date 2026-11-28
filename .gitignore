@@ -1,14 +1,17 @@
-/build/
-
-/subprojects/func/
-/subprojects/.wraplock
-
+.dub
+docs.json
+__dummy.html
+docs/
+/car
+car.so
+car.dylib
+car.dll
+libcar.a
+car.a
+car.lib
+car-test-*
+*.exe
+*.pdb
 *.o
-*.a
-*.so
-*.so.*
-.cache/
-
-# You can use the built build/compile_commands.json
-# I usually symlink it to src/compile_commands.json
-**/compile_commands.json
+*.obj
+*.lst
