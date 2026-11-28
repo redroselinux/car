@@ -1,11 +1,18 @@
 {
-	"description": "The Redrose Linux package manager",
 	"authors": [
 		"mostypc123"
 	],
-	"copyright": "Copyright © 2026, mostypc123",
+	"sourceFiles": [
+		"source/libarchive/binding.c"
+	],
 	"license": "GPL-3.0-only",
+	"copyright": "Copyright © 2026, mostypc123",
 	"name": "car",
-	"sourceFiles": ["source/libarchive/binding.c"],
-	"libs": ["archive"]
+	"libs": [
+		"archive"
+	],
+	"description": "The Redrose Linux package manager",
+	"dependencies": {
+		"semver": "~>0.8.0"
+	}
 }

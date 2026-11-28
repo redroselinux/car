@@ -1,15 +1,38 @@
 module rac.install;
+import rac;
+import rac.formats;
 import libarchive;
-import std.stdio;
+import std.json;
+import std.file : readText;
 import std.string : fromStringz, toStringz, indexOf;
+import std.datetime.stopwatch : StopWatch, AutoStart;
+import std.conv : to;
 
-int installPackageFromFile(string path, string root = "/") {
+int installPackageFromFile(string path, LogFunctions loggers, string root = "/") {
+  PackageInfo pkg;
+  bool foundManifest = false;
+
+  auto installTimer = StopWatch(AutoStart.yes);
+
+  bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions loggers) {
+    ubyte[4096] buf;
+    while (true) {
+      auto n = archive_read_data(a, buf.ptr, buf.length);
+      if (n < 0) {
+        loggers.error(archive_error_string(a).fromStringz.idup);
+        return false;
+      }
+      if (n == 0) return true;
+      if (!sink(buf[0 .. n])) return false;
+    }
+  }
+
   auto a = archive_read_new();
   scope(exit) archive_read_free(a);
   archive_read_support_filter_all(a);
   archive_read_support_format_all(a);
   if (archive_read_open_filename(a, path.toStringz, 10240) != ARCHIVE_OK) {
-    writeln(archive_error_string(a).fromStringz);
+    loggers.error(archive_error_string(a).fromStringz.idup);
     return 1;
   }
 
@@ -22,11 +45,18 @@ int installPackageFromFile(string path, string root = "/") {
   int status;
   while ((status = archive_read_next_header(a, &e)) == ARCHIVE_OK) {
     string name = archive_entry_pathname(e).fromStringz.idup;
+
     name = name.indexOf('/') < 0 ? "" : name[name.indexOf('/') + 1 .. $];
-    if (name == "" || name == "car") {
+    if (name == "") {
+      continue;
+    } else if (name == "car.json") {
+      foundManifest = true;
+      string s;
+      if (!pumpEntry(a, (d) { s ~= cast(string) d.idup; return true; }, loggers)) return 1;
+      pkg = new PackageInfo(parseJSON(s));
       continue;
     }
-    writeln(root ~ name);
+
     archive_entry_set_pathname(e, (root ~ name).toStringz);
 
     auto hard = archive_entry_hardlink(e);
@@ -37,31 +67,34 @@ int installPackageFromFile(string path, string root = "/") {
     }
 
     if (archive_write_header(disk, e) != ARCHIVE_OK) {
-      writeln(archive_error_string(disk).fromStringz);
+      loggers.error(archive_error_string(disk).fromStringz.idup);
       return 1;
     }
-    ubyte[4096] buf;
-    for (;;) {
-      auto n = archive_read_data(a, buf.ptr, buf.length);
-      if (n < 0) {
-        writeln(archive_error_string(a).fromStringz);
-        return 1;
+
+    if (!pumpEntry(a, (d) {
+      if (archive_write_data(disk, d.ptr, d.length) < 0) {
+        loggers.error(archive_error_string(disk).fromStringz.idup);
+        return false;
       }
-      if (n == 0) break;
-      if (archive_write_data(disk, buf.ptr, n) < 0) {
-        writeln(archive_error_string(disk).fromStringz);
-        return 1;
-      }
-    }
-    if (archive_write_finish_entry(disk) != ARCHIVE_OK) {
-      writeln(archive_error_string(disk).fromStringz);
-      return 1;
-    }
+      return true;
+    }, loggers)) return 1;
   }
 
   if (status != ARCHIVE_EOF) {
-    writeln(archive_error_string(a).fromStringz);
+    loggers.error(archive_error_string(a).fromStringz.idup);
     return 1;
   }
+
+  if (!foundManifest) {
+    loggers.error("Did not find /car.json in the package.");
+    return 1;
+  }
+
+  installTimer.stop();
+  auto t = (installTimer.peek.total!"usecs" + 50) / 100;
+  loggers.done(
+    "Installed " ~ pkg.packageName ~ " successfully in " ~
+    to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
+  );
   return 0;
 }
