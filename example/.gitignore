@@ -1,0 +1,4 @@
+bin/
+*.car.tar.zst
+stage/*
+!stage/car.json

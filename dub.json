@@ -1,0 +1,11 @@
+{
+	"description": "The Redrose Linux package manager",
+	"authors": [
+		"mostypc123"
+	],
+	"copyright": "Copyright © 2026, mostypc123",
+	"license": "GPL-3.0-only",
+	"name": "car",
+	"sourceFiles": ["source/libarchive/binding.c"],
+	"libs": ["archive"]
+}
