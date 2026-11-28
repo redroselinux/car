@@ -11,38 +11,54 @@ struct RacResult {
   int code = 0;
 }
 
-class Rac {
-  public string configDir = "/etc/car";
+struct LogFunctions {
+  void function(string) verbose;
+  void function(string) error;
+  void function(string) info;
+  void function(string) warn;
+  void function(string) done;
+  void function(string) ok;
+}
 
+class Rac {
   public this(
     void function(string) verbose,
     void function(string) error,
     void function(string) info,
     void function(string) warn,
     void function(string) done,
-    void function(string) ok
+    void function(string) ok,
+    string root = "/",
+    string configDir = "/etc/car"
   ) {
-    this.verbose = verbose;
-    this.error = error;
-    this.info = info;
-    this.warn = warn;
-    this.done = done;
-    this.ok = ok;
+    loggers.verbose = verbose;
+    loggers.error = error;
+    loggers.info = info;
+    loggers.warn = warn;
+    loggers.done = done;
+    loggers.ok = ok;
+
+    this.root = root;
+    this.configDir = configDir;
   }
 
-  private void function(string) verbose;
-  private void function(string) error;
-  private void function(string) info;
-  private void function(string) warn;
-  private void function(string) done;
-  private void function(string) ok;
+  private LogFunctions loggers;
+  private string root;
+  private string configDir;
+
+  public void updateRootDir(string root) {
+    this.root = root;
+    this.configDir = root ~ configDir;
+  }
 
   public RacResult packagesInstall(PackageInstallType[string] packages) {
     RacResult result;
 
     foreach (pkg, type; packages) {
       if (type == PackageInstallType.Local) {
-
+        if (installPackageFromFile(pkg, loggers) != 0) {
+          loggers.error("Failed to install " ~ pkg);
+        }
       } else if (type == PackageInstallType.Remote) {}
     }
 

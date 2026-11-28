@@ -9,6 +9,8 @@
       "email": "mostypc123@redroselinux.org"
     }
   ],
-
-  "dependencies": []
+  "description": "An example package hhh",
+  "notes": [
+    "Package source in redroselinux/car - example/"
+  ]
 }
