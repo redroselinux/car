@@ -1,6 +1,13 @@
 module rac;
 import rac.install;
+import d2sqlite3;
+import std.datetime.stopwatch : StopWatch, AutoStart;
+import std.conv : to;
+import std.file : mkdirRecurse;
 
+/// Main module for Rac including the main class and some other stuff
+
+/// Package installation types for packagesInstall
 enum PackageInstallType {
   Local, Remote
 }
@@ -11,6 +18,7 @@ struct RacResult {
   int code = 0;
 }
 
+/// Log functions as error or info to be stored in the Rac class
 struct LogFunctions {
   void function(string) verbose;
   void function(string) error;
@@ -20,6 +28,7 @@ struct LogFunctions {
   void function(string) ok;
 }
 
+/// Main class for Rac (car backend)
 class Rac {
   public this(
     void function(string) verbose,
@@ -31,6 +40,8 @@ class Rac {
     string root = "/",
     string configDir = "/etc/car"
   ) {
+    auto initTimer = StopWatch(AutoStart.yes);
+
     loggers.verbose = verbose;
     loggers.error = error;
     loggers.info = info;
@@ -40,17 +51,92 @@ class Rac {
 
     this.root = root;
     this.configDir = configDir;
+
+    initRac();
+    initDatabase();
+
+    initTimer.stop();
+    auto t = (initTimer.peek.total!"usecs" + 50) / 100;
+    loggers.done(
+      "Initialized in " ~ to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
+    );
   }
 
+  /// Loggers stored from the constructor.
   private LogFunctions loggers;
+
+  /// Root directory of the system for extracting and basing configDir
   private string root;
+
+  /// Config directory based on root, usually /etc/car
   private string configDir;
 
+  /**
+   * Update everything that is based on rootDir and rootDir itself.
+   * This includes reinitializing the database.
+   *
+   * Params:
+   *   root = new root directory
+   */
   public void updateRootDir(string root) {
     this.root = root;
     this.configDir = root ~ configDir;
+
+    initRac();
+    initDatabase();
   }
 
+  /// d2sqlite3 database for install records
+  private Database db;
+
+  /**
+   * Initializes/creates all files/directories required for
+   * Rac (Car) to run.
+   */
+  public void initRac() {
+    mkdirRecurse(configDir);
+  }
+
+  /**
+   * Initalizes the database with all its required tables
+   * to be able to work with functions in rac.database.
+   *
+   * Notes:
+   *   This must be called EVERY time you change rootDir
+   *   or configDir.
+   */
+  public void initDatabase() {
+    string path = configDir ~ "/installs.db";
+    db = *(new Database(path)); // trust me the deref fixes this weird bug
+
+    db.execute(`
+      CREATE TABLE IF NOT EXISTS installed_packages (
+        name STRING NOT NULL UNIQUE,
+        hold BOOL NOT NULL,
+        version STRING NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS installed_files (
+        path STRING NOT NULL UNIQUE,
+        package STRING NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS package_list (
+        package STRING NOT NULL UNIQUE,
+        url STRING NOT NULL,
+        version STRING NOT NULL,
+        description STRING NOT NULL,
+        license STRING NOT NULL
+      );
+    `);
+  }
+
+  /**
+   * Install packages according to their type.
+   *
+   * Params:
+   *   packages = to install, asc array with type and name
+   */
   public RacResult packagesInstall(PackageInstallType[string] packages) {
     RacResult result;
 

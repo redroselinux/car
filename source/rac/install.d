@@ -8,12 +8,41 @@ import std.string : fromStringz, toStringz, indexOf;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
 
+/// This module contains functions related to installing packages.
+
+/**
+ * Install a package from a local file.
+ *
+ * Params:
+ *   path = archive to use
+ *   loggers = user-defined loggers. more info in the main rac module
+ *   root = root directory of the current system.
+ *
+ * Notes:
+ *   Uses plain libarchive with no binding, see module libarchive.
+ *   Because of this you must link your program with libarchive,
+ *   for example, if you use Dub with the JSON format:
+ *   ---
+ *   "libs": ["archive"]
+ *   ---
+ *   Or, for SDLang:
+ *   ---
+ *   libs "archive"
+ *   ---
+ *
+ * Returns:
+ *   Unix exit code (for example 13, 1, 0). Errors are reported using the provided
+ *   loggers; the return code is mostly for cli tools
+ */
 int installPackageFromFile(string path, LogFunctions loggers, string root = "/") {
   PackageInfo pkg;
   bool foundManifest = false;
+  string manifest;
+  string[] files;
 
   auto installTimer = StopWatch(AutoStart.yes);
 
+  /// Get the content from the current file. I got no idea what am i doing
   bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions loggers) {
     ubyte[4096] buf;
     while (true) {
@@ -51,10 +80,10 @@ int installPackageFromFile(string path, LogFunctions loggers, string root = "/")
       continue;
     } else if (name == "car.json") {
       foundManifest = true;
-      string s;
-      if (!pumpEntry(a, (d) { s ~= cast(string) d.idup; return true; }, loggers)) return 1;
-      pkg = new PackageInfo(parseJSON(s));
+      if (!pumpEntry(a, (d) { manifest ~= cast(string) d.idup; return true; }, loggers)) return 1;
       continue;
+    } else {
+      files ~= name;
     }
 
     archive_entry_set_pathname(e, (root ~ name).toStringz);
@@ -89,6 +118,8 @@ int installPackageFromFile(string path, LogFunctions loggers, string root = "/")
     loggers.error("Did not find /car.json in the package.");
     return 1;
   }
+
+  pkg = new PackageInfo(parseJSON(manifest), files);
 
   installTimer.stop();
   auto t = (installTimer.peek.total!"usecs" + 50) / 100;
