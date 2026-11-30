@@ -1,4 +1,5 @@
 module rac.formats;
+import rac.database;
 import std.algorithm : map;
 import std.array : array;
 import std.array : assocArray;
@@ -6,12 +7,16 @@ import std.typecons : tuple;
 import std.json;
 import semver;
 import rac;
+import d2sqlite3;
 
 /// Module for formats such as package information, repo list, etc
 
 class PackageInfo {
   /// Loggers stored from the constructor.
   private LogFunctions loggers;
+
+  /// Car database
+  private Database db;
 
   /**
    * FILE NAME of the package, not the PACKAGE NAME.
@@ -64,7 +69,7 @@ class PackageInfo {
    * auto pkg = new PackageInfo(parseJSON(getFile("/car.json")), allFiles());
    * ---
    */
-  public this(JSONValue manifest, string[] files) {
+  public this(JSONValue manifest, string[] files, Database db) {
     // Required fields
     try {
       this.packageName = manifest["package"].get!string;
@@ -91,5 +96,15 @@ class PackageInfo {
 
     // Generated fields
     this.installedFiles = files;
+
+    this.db = db;
+  }
+
+  /**
+   * Using functions in rac.database, write all the package
+   * fields to the Car database.
+   */
+  public void writeRecords() {
+    db.addPackageRecord(this);
   }
 }

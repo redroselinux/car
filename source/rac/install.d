@@ -7,6 +7,8 @@ import std.file : readText;
 import std.string : fromStringz, toStringz, indexOf;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
+import d2sqlite3;
+import rac.database;
 
 /// This module contains functions related to installing packages.
 
@@ -34,7 +36,7 @@ import std.conv : to;
  *   Unix exit code (for example 13, 1, 0). Errors are reported using the provided
  *   loggers; the return code is mostly for cli tools
  */
-int installPackageFromFile(string path, LogFunctions loggers, string root = "/") {
+int installPackageFromFile(string path, LogFunctions loggers, Database db, string root = "/") {
   PackageInfo pkg;
   bool foundManifest = false;
   string manifest;
@@ -119,7 +121,13 @@ int installPackageFromFile(string path, LogFunctions loggers, string root = "/")
     return 1;
   }
 
-  pkg = new PackageInfo(parseJSON(manifest), files);
+  pkg = new PackageInfo(parseJSON(manifest), files, db);
+
+  if (db.packageAlreadyInstalled(pkg.packageName)) {
+    loggers.warn(pkg.packageName ~ " was already installed");
+  }
+
+  pkg.writeRecords();
 
   installTimer.stop();
   auto t = (installTimer.peek.total!"usecs" + 50) / 100;
