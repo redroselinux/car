@@ -12,7 +12,7 @@ import d2sqlite3;
  *   from = PackageInfo to take info from to insert it
  *
  * Returns:
- *   true on success false on failure (SqliteException is caught)
+ *   true on success, false on failure (SqliteException is caught)
  */
 bool addPackageRecord(Database db, PackageInfo from) {
   try {
@@ -23,4 +23,13 @@ bool addPackageRecord(Database db, PackageInfo from) {
   } catch (SqliteException) {
     return false;
   } return true;
+}
+
+/**
+ * Check wheter a package is already installed.
+ */
+bool packageAlreadyInstalled(Database db, string name) {
+  auto stmt = db.prepare("SELECT 1 FROM installed_packages WHERE name = ?");
+  stmt.bind(1, name);
+  return !stmt.execute().empty;
 }

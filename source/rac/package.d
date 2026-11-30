@@ -107,7 +107,7 @@ class Rac {
    */
   public void initDatabase() {
     string path = configDir ~ "/installs.db";
-    db = *(new Database(path)); // trust me the deref fixes this weird bug
+    db = Database(path);
 
     db.execute(`
       CREATE TABLE IF NOT EXISTS installed_packages (
@@ -142,7 +142,7 @@ class Rac {
 
     foreach (pkg, type; packages) {
       if (type == PackageInstallType.Local) {
-        if (installPackageFromFile(pkg, loggers) != 0) {
+        if (installPackageFromFile(pkg, loggers, db, root) != 0) {
           loggers.error("Failed to install " ~ pkg);
         }
       } else if (type == PackageInstallType.Remote) {}
