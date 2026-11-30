@@ -25,15 +25,15 @@ bool isRoot() {
  * Returns:
  *   Unix exit code
  */
-int runOperations(Operation[] ops) {
+int runOperations(Operation[] ops, string root) {
   Rac rac = new Rac(
-    &log.verbose, &log.error, &log.info, &log.warn, &log.done, &log.ok
+    &log.verbose, &log.error, &log.info, &log.warn, &log.done, &log.ok, root, root ~ "/etc/car"
   );
 
   foreach (op; ops) {
     if (op.type == OperationType.InstallLocal) {
-      if (!isRoot()) {
-        log.error("Must be root to install packages");
+      if (!isRoot() && root == "/") {
+        log.error("Must be root to install packages in system dirs");
         return 13;
       }
 

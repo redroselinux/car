@@ -37,8 +37,8 @@ class Rac {
     void function(string) warn,
     void function(string) done,
     void function(string) ok,
-    string root = "/",
-    string configDir = "/etc/car"
+    string root,
+    string configDir
   ) {
     auto initTimer = StopWatch(AutoStart.yes);
 
