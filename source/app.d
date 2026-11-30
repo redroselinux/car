@@ -21,6 +21,7 @@ int main(string[] args) {
 
   int skip = 1;
   int argIndex = 0;
+  string root = "/";
 
   Operation[] ops;
 
@@ -33,6 +34,11 @@ int main(string[] args) {
     if (skip > 0) {
       skip--;
       continue;
+    }
+
+    if (arg == "--root") {
+      root = accessArgsMember(argIndex);
+      skip = 1;
     }
 
     if (arg == "install") {
@@ -50,5 +56,5 @@ int main(string[] args) {
     ops ~= instOp;
   }
 
-  return runOperations(ops);
+  return runOperations(ops, root);
 }
