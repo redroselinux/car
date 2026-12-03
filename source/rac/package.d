@@ -20,6 +20,22 @@ struct RacResult {
 
 /// Log functions as error or info to be stored in the Rac class
 struct LogFunctions {
+  this(
+    void function(string) verbose,
+    void function(string) error,
+    void function(string) info,
+    void function(string) warn,
+    void function(string) done,
+    void function(string) ok
+  ) {
+    this.verbose = verbose;
+    this.error = error;
+    this.info = info;
+    this.warn = warn;
+    this.done = done;
+    this.ok = ok;
+  }
+
   void function(string) verbose;
   void function(string) error;
   void function(string) info;
@@ -42,12 +58,7 @@ class Rac {
   ) {
     auto initTimer = StopWatch(AutoStart.yes);
 
-    loggers.verbose = verbose;
-    loggers.error = error;
-    loggers.info = info;
-    loggers.warn = warn;
-    loggers.done = done;
-    loggers.ok = ok;
+    loggers = LogFunctions(verbose, error, info, warn, done, ok);
 
     this.root = root;
     this.configDir = configDir;
@@ -57,7 +68,7 @@ class Rac {
 
     initTimer.stop();
     auto t = (initTimer.peek.total!"usecs" + 50) / 100;
-    loggers.done(
+    loggers.ok(
       "Initialized in " ~ to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
     );
   }

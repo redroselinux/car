@@ -5,7 +5,7 @@ import d2sqlite3;
 /// Functions to use with a database from a Rac class.
 
 /**
- * Add a database record for a newly installed package.
+ * Add database records for a newly installed package.
  *
  * Params:
  *   db = the database to insert records into
@@ -22,7 +22,31 @@ bool addPackageRecord(Database db, PackageInfo from) {
     );
   } catch (SqliteException) {
     return false;
-  } return true;
+  }
+
+  try {
+    foreach (file; from.installedFiles) {
+      db.execute(
+        "INSERT INTO installed_files (path, package) VALUES (?, ?)",
+        file, from.packageName
+      );
+    }
+  } catch (SqliteException) {
+    return false;
+  }
+
+  return true;
+}
+
+bool deletePackageRecord(Database db, string name) {
+  try {
+    db.execute("DELETE FROM installed_packages WHERE name = (?)", name);
+    db.execute("DELETE FROM installed_files WHERE package = (?)", name);
+  } catch (SqliteException) {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -32,4 +56,23 @@ bool packageAlreadyInstalled(Database db, string name) {
   auto stmt = db.prepare("SELECT 1 FROM installed_packages WHERE name = ?");
   stmt.bind(1, name);
   return !stmt.execute().empty;
+}
+
+/**
+ * List all files installed by a package
+ */
+string[] packageFilesList(Database db, string name) {
+  auto stmt = db.prepare(
+    "SELECT * FROM installed_files WHERE package = (?)"
+  );
+
+  stmt.bind(1, name);
+
+  string[] files;
+
+  foreach (row; stmt.execute()) {
+    files ~= row.peek!string(0);
+  }
+
+  return files;
 }

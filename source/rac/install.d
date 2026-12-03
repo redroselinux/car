@@ -3,14 +3,29 @@ import rac;
 import rac.formats;
 import libarchive;
 import std.json;
-import std.file : readText;
+import std.file : readText, remove;
 import std.string : fromStringz, toStringz, indexOf;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
 import d2sqlite3;
+import std.algorithm : canFind;
 import rac.database;
 
 /// This module contains functions related to installing packages.
+
+/// Get the content from the current file. I got no idea what am i doing
+bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions loggers) {
+  ubyte[4096] buf;
+  while (true) {
+    auto n = archive_read_data(a, buf.ptr, buf.length);
+    if (n < 0) {
+      loggers.error(archive_error_string(a).fromStringz.idup);
+      return false;
+    }
+    if (n == 0) return true;
+    if (!sink(buf[0 .. n])) return false;
+  }
+}
 
 /**
  * Install a package from a local file.
@@ -19,6 +34,8 @@ import rac.database;
  *   path = archive to use
  *   loggers = user-defined loggers. more info in the main rac module
  *   root = root directory of the current system.
+ *   update = wheter to update (already installed package)
+ *   expectedPackageName = for installing from remote or updating
  *
  * Notes:
  *   Uses plain libarchive with no binding, see module libarchive.
@@ -36,27 +53,21 @@ import rac.database;
  *   Unix exit code (for example 13, 1, 0). Errors are reported using the provided
  *   loggers; the return code is mostly for cli tools
  */
-int installPackageFromFile(string path, LogFunctions loggers, Database db, string root = "/") {
+int installPackageFromFile(
+  string path,
+  LogFunctions loggers,
+  Database db,
+  string root = "/",
+  bool update = false,
+  string expectedPackageName = ""
+) {
+  auto installTimer = StopWatch(AutoStart.yes);
+
   PackageInfo pkg;
   bool foundManifest = false;
   string manifest;
   string[] files;
-
-  auto installTimer = StopWatch(AutoStart.yes);
-
-  /// Get the content from the current file. I got no idea what am i doing
-  bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions loggers) {
-    ubyte[4096] buf;
-    while (true) {
-      auto n = archive_read_data(a, buf.ptr, buf.length);
-      if (n < 0) {
-        loggers.error(archive_error_string(a).fromStringz.idup);
-        return false;
-      }
-      if (n == 0) return true;
-      if (!sink(buf[0 .. n])) return false;
-    }
-  }
+  bool reinstall = false;
 
   auto a = archive_read_new();
   scope(exit) archive_read_free(a);
@@ -123,16 +134,28 @@ int installPackageFromFile(string path, LogFunctions loggers, Database db, strin
 
   pkg = new PackageInfo(parseJSON(manifest), files, db);
 
-  if (db.packageAlreadyInstalled(pkg.packageName)) {
+  if (db.packageAlreadyInstalled(pkg.packageName) && !update) {
     loggers.warn(pkg.packageName ~ " was already installed");
+    reinstall = true;
+    db.deletePackageRecord(pkg.packageName);
+  }
+
+  if (update) {
+    db.deletePackageRecord(expectedPackageName);
+
+    foreach (file; db.packageFilesList(expectedPackageName)) {
+      if (!files.canFind(file)) {
+        remove(file);
+      }
+    }
   }
 
   pkg.writeRecords();
 
   installTimer.stop();
   auto t = (installTimer.peek.total!"usecs" + 50) / 100;
-  loggers.done(
-    "Installed " ~ pkg.packageName ~ " successfully in " ~
+  loggers.ok(
+    update ? "Updated " : (reinstall ? "Reinstalled " : "Installed ") ~ pkg.packageName ~ " successfully in " ~
     to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
   );
   return 0;
