@@ -1,5 +1,7 @@
 import operations;
 import std.stdio;
+import rac.repo;
+import rac;
 import log;
 
 int main(string[] args) {
@@ -21,8 +23,9 @@ int main(string[] args) {
 
   int skip = 1;
   int argIndex = 0;
-  string root = "/";
 
+  bool neverInteract = false;
+  string root = "/";
   Operation[] ops;
 
   Operation instOp;
@@ -34,6 +37,10 @@ int main(string[] args) {
     if (skip > 0) {
       skip--;
       continue;
+    }
+
+    if (arg == "--never-interact") {
+      neverInteract = true;
     }
 
     if (arg == "--root") {
@@ -50,11 +57,29 @@ int main(string[] args) {
       instOp.selections ~= accessArgsMember(argIndex + 1);
       skip = 2;
     }
+
+    if (arg == "repo") {
+      if (accessArgsMember(argIndex) == "generate") {
+        generatePackageList(
+          accessArgsMember(argIndex+1),
+          accessArgsMember(argIndex+2),
+          accessArgsMember(argIndex+3),
+
+          LogFunctions(
+            &log.verbose, &log.error,
+            &log.info, &log.warn,
+            &log.done, &log.ok
+          )
+        );
+      } else {
+        log.error("Invalid arguments");
+      }
+    }
   }
 
   if (instOp.selections.length != 0) {
     ops ~= instOp;
   }
 
-  return runOperations(ops, root);
+  return ops.length > 0 ? runOperations(ops, root, neverInteract) : 0;
 }

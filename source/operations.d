@@ -22,15 +22,26 @@ bool isRoot() {
 /**
  * Run all operations in an Operation[].
  *
+ * Params:
+ *   ops = operations to run
+ *   root = root directory of the system
+ *   neverInteract = do not show interactive prompts
+ *
  * Returns:
  *   Unix exit code
+ *
+ * See_Also:
+ *   Operation
  */
-int runOperations(Operation[] ops, string root) {
+int runOperations(Operation[] ops, string root, bool neverInteract) {
   Rac rac = new Rac(
     &log.verbose, &log.error, &log.info, &log.warn, &log.done, &log.ok, root, root ~ "/etc/car"
   );
 
+  int am = 0;
+
   foreach (op; ops) {
+    am++;
     if (op.type == OperationType.InstallLocal) {
       if (!isRoot() && root == "/") {
         log.error("Must be root to install packages in system dirs");

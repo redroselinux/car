@@ -17,7 +17,7 @@ void ok(string msg) {
 
 pragma(inline, true)
 void done(string msg) {
-  writefln("\033[1m\033[32m✔\033[0m %s", msg);
+  writefln("\033[1m\033[32m--\033[0m %s", msg);
 }
 
 pragma(inline, true)

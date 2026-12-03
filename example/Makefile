@@ -1,6 +1,6 @@
 .PHONY: master
-### Main rule; calling make buildPackage does the same as this.
-master: buildPackage
+### Main rule
+master: example.car.tar.zst example2.car.tar.zst
 
 ### Create the output directories.
 bin stage/usr/bin:
@@ -15,8 +15,12 @@ bin stage/usr/bin:
 bin/example: bin
 	gcc -Os program/main.c -o $@
 
-.PHONY: buildPackage
-### Create the final package and write it to example.car.tar.zst
-buildPackage: bin/example stage/usr/bin
+### Create the final package 1
+example.car.tar.zst: bin/example stage/usr/bin
 	cp bin/example stage/usr/bin/example
 	tar -I zstd -cf example.car.tar.zst stage
+
+### Create the final package 2
+example2.car.tar.zst: bin/example stage/usr/bin
+	mv stage/usr/bin/example stage/usr/bin/example2
+	tar -I zstd -cf example2.car.tar.zst stage
