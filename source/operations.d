@@ -10,7 +10,8 @@ struct Operation {
 }
 
 enum OperationType {
-  InstallLocal
+  InstallLocal, InstallRemote,
+  Delete
 }
 
 /// Check wheter user is root.
@@ -53,6 +54,13 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
         packages[path] = PackageInstallType.Local;
       }
       rac.packagesInstall(packages);
+    } else if (op.type == OperationType.Delete) {
+      if (!isRoot() && root == "/") {
+        log.error("Must be root to delete packages in system dirs");
+        return 13;
+      }
+
+      rac.packagesDelete(op.selections);
     }
   }
 

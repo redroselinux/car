@@ -31,6 +31,9 @@ int main(string[] args) {
   Operation instOp;
   instOp.type = OperationType.InstallLocal;
 
+  Operation delOp;
+  delOp.type = OperationType.Delete;
+
   foreach (arg; args) {
     argIndex++;
 
@@ -74,11 +77,20 @@ int main(string[] args) {
       } else {
         log.error("Invalid arguments");
       }
+
+      skip = 3;
+    }
+
+    if (arg == "delete") {
+      delOp.selections ~= accessArgsMember(argIndex);
     }
   }
 
-  if (instOp.selections.length != 0) {
-    ops ~= instOp;
+  foreach (opT; [instOp, delOp]) {
+    if (opT.selections.length != 0) {
+      ops ~= opT;
+      skip = 1;
+    }
   }
 
   return ops.length > 0 ? runOperations(ops, root, neverInteract) : 0;

@@ -120,7 +120,7 @@ class Rac {
     string path = configDir ~ "/installs.db";
     db = Database(path);
 
-    db.execute(`
+    db.run(`
       CREATE TABLE IF NOT EXISTS installed_packages (
         name STRING NOT NULL UNIQUE,
         hold BOOL NOT NULL,
@@ -150,16 +150,37 @@ class Rac {
    */
   public RacResult packagesInstall(PackageInstallType[string] packages) {
     RacResult result;
+    result.code = 0;
 
     foreach (pkg, type; packages) {
       if (type == PackageInstallType.Local) {
         if (installPackageFromFile(pkg, loggers, db, root) != 0) {
           loggers.error("Failed to install " ~ pkg);
+          result.code = 1;
         }
       } else if (type == PackageInstallType.Remote) {}
     }
 
+    return result;
+  }
+
+  /**
+   * Delete a group of packages.
+   *
+   * Params:
+   *   packages = to delete
+   */
+  public RacResult packagesDelete(string[] packages) {
+    RacResult result;
     result.code = 0;
+
+    foreach (pkg; packages) {
+      if (deleteInstalledPackage(pkg, loggers, db, root) != 0) {
+        loggers.error("Failed to delete " ~ pkg);
+        result.code = 1;
+      }
+    }
+
     return result;
   }
 }
