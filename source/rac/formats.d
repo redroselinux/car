@@ -52,6 +52,12 @@ class PackageInfo {
   /// Optional package field: Package notes, such as compilation date.
   public string[] packageNotes;
 
+  /// Optional package field: Package dependencies
+  public Dependency[] deps;
+
+  /// Optional package field: Command execution
+  public string[] commands;
+
   /**
    * Constructor for PackageInfo.
    *
@@ -84,14 +90,20 @@ class PackageInfo {
 
     // Optional fields
     try {
+      // FIXME: if one field is missing the others are not checked
       this.packageDescription = manifest["description"].get!string;
       this.packageNotes = manifest["notes"].array.map!(v => v.str).array;
+      this.commands = manifest["execute"].array.map!(v => v.str).array;
       this.packageAuthors = manifest["authors"].array.map!(
         author => tuple(
           author["name"].str,
           author["email"].str
         )
       ).assocArray;
+      this.deps = [];
+      foreach (entry; manifest["dependencies"].object.byKeyValue) {
+        this.deps ~= Dependency(entry.key, entry.value.str, db);
+      }
     } catch (JSONException) { /* no need to show error */ }
 
     // Generated fields
@@ -107,4 +119,60 @@ class PackageInfo {
   public void writeRecords() {
     db.addPackageRecord(this);
   }
+}
+
+/// Status of package resolution.
+enum DependencyResolution {
+  /// Package is installed and its version range is satisfied
+  InstalledOk,
+
+  /// Package is installed but its version range is not satisfied
+  InstalledWrongVersion,
+
+  /// Package is not installed
+  NotInstalled
+}
+
+/**
+ * A dependency of another package.
+ *
+ * See_Also:
+ *   DependencyResolution
+ */
+struct Dependency {
+  /// Remote package name of the dependency
+  public string packageName;
+
+  /// Version range for the dependency
+  public SemVerRange versionRange;
+
+  /**
+   * Check if the package satisfies the version range.
+   *
+   * Notes:
+   *   - To check the result, see `Dependency.resolutionStatus`.
+   *
+   * Params:
+   *   packageName = package to check
+   *   versionRange = version range to be satisfied
+   *   db = car installs database to check for package
+   */
+  public this(string packageName, string versionRange, Database db) {
+    this.packageName = packageName;
+    this.versionRange = SemVerRange(versionRange);
+
+    string ver = db.getPackageVersion(packageName);
+    if (ver == "") {
+      resolutionStatus = DependencyResolution.NotInstalled;
+    } else {
+      if (SemVer(ver).satisfies(this.versionRange)) {
+        resolutionStatus = DependencyResolution.InstalledOk;
+      } else {
+        resolutionStatus = DependencyResolution.InstalledWrongVersion;
+      }
+    }
+  }
+
+  /// Status of the dependency resolution
+  public DependencyResolution resolutionStatus;
 }

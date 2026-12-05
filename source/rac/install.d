@@ -150,6 +150,18 @@ int installPackageFromFile(
     }
   }
 
+  string[] extraRemoteInstalls;
+  foreach (dep; pkg.deps) {
+    if (dep.resolutionStatus == DependencyResolution.NotInstalled) {
+      extraRemoteInstalls ~= dep.packageName;
+    } else if (dep.resolutionStatus == DependencyResolution.InstalledWrongVersion) {
+      loggers.error(
+        dep.packageName ~ " is installed, but does not satisfy " ~
+        dep.versionRange.toString());
+      return 1;
+    }
+  }
+
   pkg.writeRecords();
 
   installTimer.stop();

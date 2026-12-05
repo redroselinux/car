@@ -25,6 +25,7 @@ void generatePackageList(string directory, string output, string urlPrefix, LogF
   auto odir = getcwd(); chdir(directory);
 
   auto generated = parseJSON("[]");
+  JSONValue[] packages;
   foreach (file; dirEntries(".", SpanMode.shallow)) {
     if (file.name.endsWith(".car.tar.zst")) {
       loggers.verbose("extracting " ~ file.name ~ " to /tmp/pkg");
@@ -59,28 +60,32 @@ void generatePackageList(string directory, string output, string urlPrefix, LogF
         }
       }
 
+      string tmpMeta = "/tmp/car_" ~ file.name.replace("/", "_") ~ ".json";
       try {
-        copy("/tmp/pkg/car.json", "/tmp/car.json");
+        copy("/tmp/pkg/car.json", tmpMeta);
         rmdirRecurse("/tmp/pkg");
       } catch (Exception e) {
         loggers.warn("no metadata file for " ~ file.name);
+        continue;
       }
+      auto metadata = readText(tmpMeta).parseJSON();
 
-      auto metadata = readText("/tmp/car.json").parseJSON();
       bool worked = false;
-
       try {
         metadata["url"] = urlPrefix ~ "/" ~ file.name.replace("./", "");
         metadata["checksum"] = sha256;
-        generated.array ~= metadata;
       } catch (Exception e) {
         loggers.error("Failed to generate packagelist entry:" ~ e.msg);
       }
+
+      packages ~= metadata;
     }
   }
 
+  generated = JSONValue(packages);
+
   chdir(odir);
 
-  output.write(generated.toPrettyString());
+  output.write(generated.toPrettyString() ~ "\n");
   loggers.info("Wrote to " ~ output);
 }
