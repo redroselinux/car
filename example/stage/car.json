@@ -12,5 +12,8 @@
   "description": "An example package hhh",
   "notes": [
     "Package source in redroselinux/car - example/"
-  ]
+  ],
+  "dependencies": {
+    "hello": "~2.0.0"
+  }
 }

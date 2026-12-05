@@ -53,9 +53,18 @@ bool deletePackageRecord(Database db, string name) {
  * Check wheter a package is already installed.
  */
 bool packageAlreadyInstalled(Database db, string name) {
-  auto stmt = db.prepare("SELECT 1 FROM installed_packages WHERE name = ?");
+  auto stmt = db.prepare("SELECT 1 FROM installed_packages WHERE name = (?)");
   stmt.bind(1, name);
   return !stmt.execute().empty;
+}
+
+string getPackageVersion(Database db, string name) {
+  auto stmt = db.prepare("SELECT version FROM installed_packages WHERE name = (?)");
+  stmt.bind(1, name);
+
+  auto result = stmt.execute();
+  if (result.empty) return "";
+  return result.front().peek!string(0);
 }
 
 /**
@@ -65,7 +74,6 @@ string[] packageFilesList(Database db, string name) {
   auto stmt = db.prepare(
     "SELECT * FROM installed_files WHERE package = (?)"
   );
-
   stmt.bind(1, name);
 
   string[] files;
