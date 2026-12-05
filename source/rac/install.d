@@ -3,7 +3,7 @@ import rac;
 import rac.formats;
 import libarchive;
 import std.json;
-import std.file : readText, remove;
+import std.file : isDir, readText, remove;
 import std.string : fromStringz, toStringz, indexOf;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
@@ -170,5 +170,43 @@ int installPackageFromFile(
     update ? "Updated " : (reinstall ? "Reinstalled " : "Installed ") ~ pkg.packageName ~ " successfully in " ~
     to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
   );
+  return 0;
+}
+
+/**
+ * Delete an installed package.
+ */
+int deleteInstalledPackage(
+  string name,
+  LogFunctions loggers,
+  Database db,
+  string root = "/",
+) {
+  auto deleteTimer = StopWatch(AutoStart.yes);
+
+  if (!db.packageAlreadyInstalled(name)) {
+    loggers.error(name ~ " is not installed");
+    return 1;
+  }
+
+  auto files = db.packageFilesList(name);
+  db.deletePackageRecord(name);
+  foreach (file; files) {
+    file = "/" ~ file;
+    try {
+      if (!file.isDir()) file.remove();
+    } catch (Exception e) {
+      loggers.error("Error deleting package: " ~ e.msg);
+      return 1;
+    }
+  }
+
+  deleteTimer.stop();
+  auto t = (deleteTimer.peek.total!"usecs" + 50) / 100;
+  loggers.ok(
+    "Deleted " ~ name ~ " successfully in " ~
+    to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
+  );
+
   return 0;
 }
