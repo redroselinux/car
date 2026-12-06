@@ -1,0 +1,122 @@
+
+import operations;
+import std.stdio;
+import rac.repo;
+import rac;
+import log;
+
+bool isCommand(string arg) {
+  return arg == "install" ||
+         arg == "delete" ||
+         arg == "repo" ||
+         arg == "--root" ||
+         arg == "--never-interact";
+}
+
+int main(string[] args) {
+  if (args.length == 1) {
+    log.error("Not enough args provided.");
+    return 2;
+  }
+
+  string accessArgsMember(size_t index) {
+    import core.stdc.stdlib : exit;
+
+    if (index >= args.length) {
+      log.error("Not enough args provided.");
+      exit(2);
+    }
+
+    return args[index];
+  }
+
+  string root = "/";
+  bool neverInteract = false;
+  Operation[] ops;
+
+  size_t i = 1;
+
+  while (i < args.length) {
+    string arg = args[i++];
+
+    if (arg == "--never-interact") {
+      neverInteract = true;
+      continue;
+    }
+
+    if (arg == "--root") {
+      root = accessArgsMember(i);
+      i++;
+      continue;
+    }
+
+    if (arg == "install") {
+      Operation op;
+      op.type = OperationType.InstallLocal;
+
+      if (accessArgsMember(i) != "--local") {
+        log.error("Only install --local is supported for now.");
+        return 2;
+      }
+
+      i++;
+
+      while (i < args.length && !isCommand(args[i])) {
+        op.selections ~= args[i++];
+      }
+
+      if (op.selections.length == 0) {
+        log.error("No packages specified for installation.");
+        return 2;
+      }
+
+      ops ~= op;
+      continue;
+    }
+
+    if (arg == "delete") {
+      Operation op;
+      op.type = OperationType.Delete;
+
+      while (i < args.length && !isCommand(args[i])) {
+        op.selections ~= args[i++];
+      }
+
+      if (op.selections.length == 0) {
+        log.error("No packages specified for deletion.");
+        return 2;
+      }
+
+      ops ~= op;
+      continue;
+    }
+
+    if (arg == "repo") {
+      if (accessArgsMember(i) == "generate") {
+        i++;
+
+        generatePackageList(
+          accessArgsMember(i++),
+          accessArgsMember(i++),
+          accessArgsMember(i++),
+
+          LogFunctions(
+            &log.verbose, &log.error,
+            &log.info, &log.warn,
+            &log.done, &log.ok
+          )
+        );
+      } else {
+        log.error("Invalid arguments");
+        return 2;
+      }
+
+      continue;
+    }
+
+    log.error("Unknown argument: " ~ arg);
+    return 2;
+  }
+
+  return ops.length > 0 ? runOperations(ops, root, neverInteract) : 0;
+}

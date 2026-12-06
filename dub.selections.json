@@ -1,0 +1,7 @@
+{
+	"fileVersion": 1,
+	"versions": {
+		"d2sqlite3": "1.0.0",
+		"semver": "0.8.0"
+	}
+}

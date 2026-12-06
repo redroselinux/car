@@ -1,0 +1,186 @@
+module rac;
+import rac.install;
+import d2sqlite3;
+import std.datetime.stopwatch : StopWatch, AutoStart;
+import std.conv : to;
+import std.file : mkdirRecurse;
+
+/// Main module for Rac including the main class and some other stuff
+
+/// Package installation types for packagesInstall
+enum PackageInstallType {
+  Local, Remote
+}
+
+struct RacResult {
+  // i think this will later be expanded to a bigger struct
+  // so it just has this for now i guess idk its useless af
+  int code = 0;
+}
+
+/// Log functions as error or info to be stored in the Rac class
+struct LogFunctions {
+  this(
+    void function(string) verbose,
+    void function(string) error,
+    void function(string) info,
+    void function(string) warn,
+    void function(string) done,
+    void function(string) ok
+  ) {
+    this.verbose = verbose;
+    this.error = error;
+    this.info = info;
+    this.warn = warn;
+    this.done = done;
+    this.ok = ok;
+  }
+
+  void function(string) verbose;
+  void function(string) error;
+  void function(string) info;
+  void function(string) warn;
+  void function(string) done;
+  void function(string) ok;
+}
+
+/// Main class for Rac (car backend)
+class Rac {
+  public this(
+    void function(string) verbose,
+    void function(string) error,
+    void function(string) info,
+    void function(string) warn,
+    void function(string) done,
+    void function(string) ok,
+    string root,
+    string configDir
+  ) {
+    auto initTimer = StopWatch(AutoStart.yes);
+
+    loggers = LogFunctions(verbose, error, info, warn, done, ok);
+
+    this.root = root;
+    this.configDir = configDir;
+
+    initRac();
+    initDatabase();
+
+    initTimer.stop();
+    auto t = (initTimer.peek.total!"usecs" + 50) / 100;
+    loggers.ok(
+      "Initialized in " ~ to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
+    );
+  }
+
+  /// Loggers stored from the constructor.
+  private LogFunctions loggers;
+
+  /// Root directory of the system for extracting and basing configDir
+  private string root;
+
+  /// Config directory based on root, usually /etc/car
+  private string configDir;
+
+  /**
+   * Update everything that is based on rootDir and rootDir itself.
+   * This includes reinitializing the database.
+   *
+   * Params:
+   *   root = new root directory
+   */
+  public void updateRootDir(string root) {
+    this.root = root;
+    this.configDir = root ~ configDir;
+
+    initRac();
+    initDatabase();
+  }
+
+  /// d2sqlite3 database for install records
+  private Database db;
+
+  /**
+   * Initializes/creates all files/directories required for
+   * Rac (Car) to run.
+   */
+  public void initRac() {
+    mkdirRecurse(configDir);
+  }
+
+  /**
+   * Initalizes the database with all its required tables
+   * to be able to work with functions in rac.database.
+   *
+   * Notes:
+   *   This must be called EVERY time you change rootDir
+   *   or configDir.
+   */
+  public void initDatabase() {
+    string path = configDir ~ "/installs.db";
+    db = Database(path);
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS installed_packages (
+        name STRING NOT NULL UNIQUE,
+        hold BOOL NOT NULL,
+        version STRING NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS installed_files (
+        path STRING NOT NULL UNIQUE,
+        package STRING NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS package_list (
+        package STRING NOT NULL UNIQUE,
+        url STRING NOT NULL,
+        version STRING NOT NULL,
+        description STRING NOT NULL,
+        license STRING NOT NULL
+      );
+    `);
+  }
+
+  /**
+   * Install packages according to their type.
+   *
+   * Params:
+   *   packages = to install, asc array with type and name
+   */
+  public RacResult packagesInstall(PackageInstallType[string] packages) {
+    RacResult result;
+    result.code = 0;
+
+    foreach (pkg, type; packages) {
+      if (type == PackageInstallType.Local) {
+        if (installPackageFromFile(pkg, loggers, db, root) != 0) {
+          loggers.error("Failed to install " ~ pkg);
+          result.code = 1;
+        }
+      } else if (type == PackageInstallType.Remote) {}
+    }
+
+    return result;
+  }
+
+  /**
+   * Delete a group of packages.
+   *
+   * Params:
+   *   packages = to delete
+   */
+  public RacResult packagesDelete(string[] packages) {
+    RacResult result;
+    result.code = 0;
+
+    foreach (pkg; packages) {
+      if (deleteInstalledPackage(pkg, loggers, db, root) != 0) {
+        loggers.error("Failed to delete " ~ pkg);
+        result.code = 1;
+      }
+    }
+
+    return result;
+  }
+}
