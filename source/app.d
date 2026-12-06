@@ -1,8 +1,17 @@
+
 import operations;
 import std.stdio;
 import rac.repo;
 import rac;
 import log;
+
+bool isCommand(string arg) {
+  return arg == "install" ||
+         arg == "delete" ||
+         arg == "repo" ||
+         arg == "--root" ||
+         arg == "--never-interact";
+}
 
 int main(string[] args) {
   if (args.length == 1) {
@@ -10,7 +19,7 @@ int main(string[] args) {
     return 2;
   }
 
-  string accessArgsMember(int index) {
+  string accessArgsMember(size_t index) {
     import core.stdc.stdlib : exit;
 
     if (index >= args.length) {
@@ -21,52 +30,75 @@ int main(string[] args) {
     return args[index];
   }
 
-  int skip = 1;
-  int argIndex = 0;
-
-  bool neverInteract = false;
   string root = "/";
+  bool neverInteract = false;
   Operation[] ops;
 
-  Operation instOp;
-  instOp.type = OperationType.InstallLocal;
+  size_t i = 1;
 
-  Operation delOp;
-  delOp.type = OperationType.Delete;
-
-  foreach (arg; args) {
-    argIndex++;
-
-    if (skip > 0) {
-      skip--;
-      continue;
-    }
+  while (i < args.length) {
+    string arg = args[i++];
 
     if (arg == "--never-interact") {
       neverInteract = true;
+      continue;
     }
 
     if (arg == "--root") {
-      root = accessArgsMember(argIndex);
-      skip = 1;
+      root = accessArgsMember(i);
+      i++;
+      continue;
     }
 
     if (arg == "install") {
-      if (accessArgsMember(argIndex) != "--local") {
+      Operation op;
+      op.type = OperationType.InstallLocal;
+
+      if (accessArgsMember(i) != "--local") {
         log.error("Only install --local is supported for now.");
         return 2;
       }
 
-      instOp.selections ~= accessArgsMember(argIndex + 1);
-      skip = 2;
+      i++;
+
+      while (i < args.length && !isCommand(args[i])) {
+        op.selections ~= args[i++];
+      }
+
+      if (op.selections.length == 0) {
+        log.error("No packages specified for installation.");
+        return 2;
+      }
+
+      ops ~= op;
+      continue;
+    }
+
+    if (arg == "delete") {
+      Operation op;
+      op.type = OperationType.Delete;
+
+      while (i < args.length && !isCommand(args[i])) {
+        op.selections ~= args[i++];
+      }
+
+      if (op.selections.length == 0) {
+        log.error("No packages specified for deletion.");
+        return 2;
+      }
+
+      ops ~= op;
+      continue;
     }
 
     if (arg == "repo") {
-      if (accessArgsMember(argIndex) == "generate") {
+      if (accessArgsMember(i) == "generate") {
+        i++;
+
         generatePackageList(
-          accessArgsMember(argIndex+1),
-          accessArgsMember(argIndex+2),
-          accessArgsMember(argIndex+3),
+          accessArgsMember(i++),
+          accessArgsMember(i++),
+          accessArgsMember(i++),
 
           LogFunctions(
             &log.verbose, &log.error,
@@ -76,21 +108,14 @@ int main(string[] args) {
         );
       } else {
         log.error("Invalid arguments");
+        return 2;
       }
 
-      skip = 3;
+      continue;
     }
 
-    if (arg == "delete") {
-      delOp.selections ~= accessArgsMember(argIndex);
-    }
-  }
-
-  foreach (opT; [instOp, delOp]) {
-    if (opT.selections.length != 0) {
-      ops ~= opT;
-      skip = 1;
-    }
+    log.error("Unknown argument: " ~ arg);
+    return 2;
   }
 
   return ops.length > 0 ? runOperations(ops, root, neverInteract) : 0;
