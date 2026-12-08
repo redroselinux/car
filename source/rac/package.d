@@ -1,5 +1,7 @@
 module rac;
 import rac.install;
+import rac.database;
+import rac.repo;
 import d2sqlite3;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
@@ -26,13 +28,15 @@ struct LogFunctions {
     void function(string) info,
     void function(string) warn,
     void function(string) done,
-    void function(string) ok
+    void function(string) ok,
+    string function(string) ask
   ) {
     this.verbose = verbose;
     this.error = error;
     this.info = info;
     this.warn = warn;
     this.done = done;
+    this.ask = ask;
     this.ok = ok;
   }
 
@@ -42,6 +46,7 @@ struct LogFunctions {
   void function(string) warn;
   void function(string) done;
   void function(string) ok;
+  string function(string) ask;
 }
 
 /// Main class for Rac (car backend)
@@ -53,18 +58,22 @@ class Rac {
     void function(string) warn,
     void function(string) done,
     void function(string) ok,
+    string function(string) ask,
     string root,
-    string configDir
+    string configDir,
+    bool interactive
   ) {
     auto initTimer = StopWatch(AutoStart.yes);
 
-    loggers = LogFunctions(verbose, error, info, warn, done, ok);
+    loggers = LogFunctions(verbose, error, info, warn, done, ok, ask);
 
     this.root = root;
     this.configDir = configDir;
 
     initRac();
     initDatabase();
+
+    this.interactive = interactive;
 
     initTimer.stop();
     auto t = (initTimer.peek.total!"usecs" + 50) / 100;
@@ -81,6 +90,9 @@ class Rac {
 
   /// Config directory based on root, usually /etc/car
   private string configDir;
+
+  /// Use interactive elements.
+  private bool interactive;
 
   /**
    * Update everything that is based on rootDir and rootDir itself.
@@ -106,6 +118,21 @@ class Rac {
    */
   public void initRac() {
     mkdirRecurse(configDir);
+  }
+
+  /** 
+   * Ask the user (or automatically select when interactivity is disabled)
+   * what repositories to use.
+   *
+   * Params:
+   *   url = link to repos.json
+   */
+  public void initRepos(string url) {
+    db.writeRepos(
+      pickRepositories(
+        db, interactive, url, loggers
+      )
+    );
   }
 
   /**
@@ -137,7 +164,12 @@ class Rac {
         url STRING NOT NULL,
         version STRING NOT NULL,
         description STRING NOT NULL,
-        license STRING NOT NULL
+        license STRING NOT NULL,
+        checksum STRING NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS repos (
+        url STRING NOT NULL UNIQUE
       );
     `);
   }

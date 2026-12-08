@@ -1,4 +1,4 @@
-import std.stdio : writefln;
+import std.stdio : writefln, writef, readln;
 
 pragma(inline, true)
 void error(string msg) {
@@ -28,4 +28,10 @@ void info(string msg) {
 pragma(inline, true)
 void verbose(string msg) {
   writefln("\033[1m|\033[0m %s", msg);
+}
+
+pragma(inline, true)
+string ask(string msg) {
+  writef("%s \033[1m>\033[0m ", msg);
+  return readln();
 }

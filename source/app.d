@@ -1,16 +1,20 @@
-
 import operations;
 import std.stdio;
 import rac.repo;
 import rac;
 import log;
 
+// TODO: repo list
+// TODO: listup 
+// TODO: install (without --local will be remote)
+// TODO: update 
+
 bool isCommand(string arg) {
-  return arg == "install" ||
-         arg == "delete" ||
-         arg == "repo" ||
-         arg == "--root" ||
-         arg == "--never-interact";
+  return (
+    arg == "install" || arg == "delete" || arg == "repo" || 
+    arg == "generate" || arg == "--root" ||
+    arg == "--never-interact"
+  );
 }
 
 int main(string[] args) {
@@ -19,6 +23,12 @@ int main(string[] args) {
     return 2;
   }
 
+  /** 
+   * Get an argument by index and exit the program on failure.
+   *
+   * Params:
+   *   index = args index
+   */
   string accessArgsMember(size_t index) {
     import core.stdc.stdlib : exit;
 
@@ -103,9 +113,20 @@ int main(string[] args) {
           LogFunctions(
             &log.verbose, &log.error,
             &log.info, &log.warn,
-            &log.done, &log.ok
+            &log.done, &log.ok, &log.ask
           )
         );
+      } else if (accessArgsMember(i) == "pick") {
+        i++;
+
+        Operation op;
+        op.type = OperationType.InitRepos;
+
+        // TODO: settable url
+        op.selections ~= "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json";
+
+        ops ~= op;
+        continue;
       } else {
         log.error("Invalid arguments");
         return 2;
