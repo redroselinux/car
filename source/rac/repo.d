@@ -1,12 +1,99 @@
 module rac.repo;
 import std.file : getcwd, chdir, write, dirEntries, SpanMode, copy, rmdirRecurse, exists, mkdir, readText;
-import std.stdio : writeln;
-import std.string : endsWith, startsWith, splitLines, replace;
-import std.process : execute;
-import std.array;
+import std.string : endsWith, startsWith, splitLines, replace, split;
+import std.stdio : writeln, readln;
 import core.stdc.stdlib : exit;
-import rac;
+import std.process : execute;
+import std.net.curl : get;
+import std.conv : to;
+import rac.database;
+import std.array;
+import d2sqlite3;
 import std.json;
+import log;
+import rac;
+
+/**
+ * A package in a repo.
+ */
+struct RepoNode {
+  string pkg;
+  string url;
+  string ver;
+  string license;
+  string description;
+  string checksum;
+}
+
+/**
+ * Repository metadata.
+ *
+ * See_Also:
+ *   pickRepositories
+ */
+struct RepoPickerNode {
+  string url;
+  bool official;
+  string description;
+  bool def;
+  bool foss;
+}
+
+/**
+ * Handle selection of repositories for both interactive and non-interactive settings.
+ *
+ * Params:
+ *   db = database of car installs
+ *   interactive = if false, never ask the user anything
+ *   url = repos.json link
+ *   loggers = log funcs as always
+ */
+string[] pickRepositories(Database db, bool interactive, string url, LogFunctions loggers) {
+  auto repos = parseJSON(get(url));
+
+  string[] selectedAdd;
+  RepoPickerNode[] options;
+  foreach (repo; repos.array) {
+    RepoPickerNode p;
+    p.url = repo["url"].get!string;
+    p.description = repo["description"].get!string;
+    p.official = repo["official"].get!bool;
+    p.def = repo["default"].get!bool;
+    if (p.def) selectedAdd ~= p.url;
+    p.foss = repo["foss"].get!bool;
+    options ~= p;
+  }
+
+  if (interactive) {
+    string[] defaultIndexes;
+    foreach (i, repo; options) {
+      if (repo.def) defaultIndexes ~= to!string(i);
+    }
+    string def = defaultIndexes.join(" ");
+    selectedAdd = [];
+
+    foreach (i, repo; options) {
+      string status = repo.official ? " \033[92m(official)\033[0m" : " \033[93m(community)\033[0m";
+      status ~= !repo.foss ? " \033[91m(proprietary)\033[0m" : "";
+      log.info(to!string(i) ~ ": " ~ repo.url ~ status);
+    }
+
+    do {
+      try {
+        string answer = loggers.ask("Choose options separated by spaces [" ~ def ~ "]");
+        string[] h = answer == "\n" || answer.length == 0 ? def.split(" ") : answer.split(" ");
+        foreach (stringIndex; h) {
+          int index = to!int(stringIndex);
+          if (index < 0 || index >= options.length) continue;
+          selectedAdd ~= options[index].url;
+        }
+      } catch (Exception e) continue;
+      break;
+    } while (true);
+  }
+
+  return selectedAdd;
+}
 
 /**
  * Generate a package list from a repo directory.

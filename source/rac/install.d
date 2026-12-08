@@ -73,7 +73,7 @@ int installPackageFromFile(
   scope(exit) archive_read_free(a);
   archive_read_support_filter_all(a);
   archive_read_support_format_all(a);
-  if (archive_read_open_filename(a, path.toStringz, 10240) != ARCHIVE_OK) {
+  if (archive_read_open_filename(a, path.toStringz, 10_240) != ARCHIVE_OK) {
     loggers.error(archive_error_string(a).fromStringz.idup);
     return 1;
   }
@@ -175,6 +175,12 @@ int installPackageFromFile(
 
 /**
  * Delete an installed package.
+ *
+ * Params:
+ *   name = package to delete
+ *   loggers = log funcs to use
+ *   db = car installs db
+ *   root = root dir of the system to install to
  */
 int deleteInstalledPackage(
   string name,

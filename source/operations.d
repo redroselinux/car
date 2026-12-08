@@ -1,6 +1,9 @@
 module operations;
 import rac;
 import rac.install;
+import rac.database;
+import rac.repo;
+import utils;
 import log;
 
 /// An operation to be called from Rac.
@@ -11,13 +14,7 @@ struct Operation {
 
 enum OperationType {
   InstallLocal, InstallRemote,
-  Delete
-}
-
-/// Check wheter user is root.
-bool isRoot() {
-  import core.sys.posix.unistd : geteuid;
-  return geteuid() == 0;
+  Delete, InitRepos
 }
 
 /**
@@ -36,7 +33,8 @@ bool isRoot() {
  */
 int runOperations(Operation[] ops, string root, bool neverInteract) {
   Rac rac = new Rac(
-    &log.verbose, &log.error, &log.info, &log.warn, &log.done, &log.ok, root, root ~ "/etc/car"
+    &log.verbose, &log.error, &log.info, &log.warn,
+    &log.done, &log.ok, &log.ask, root, root ~ "/etc/car", !neverInteract
   );
 
   int am = 0;
@@ -61,6 +59,13 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       }
 
       rac.packagesDelete(op.selections);
+    } else if (op.type == OperationType.InitRepos) {
+      if (!isRoot() && root == "/") {
+        log.error("Must be root to add repos");
+        return 13;
+      }
+
+      rac.initRepos(op.selections[0]);
     }
   }
 
