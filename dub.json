@@ -1,0 +1,19 @@
+{
+	"authors": [
+		"mostypc123"
+	],
+	"sourceFiles": [
+		"source/rac/libarchive/binding.c"
+	],
+	"license": "GPL-3.0-only",
+	"copyright": "Copyright © 2026, mostypc123",
+	"name": "car",
+	"libs": [
+		"archive"
+	],
+	"description": "The Redrose Linux package manager",
+	"dependencies": {
+		"d2sqlite3": "~>1.0.0",
+		"semver": "~>0.8.0"
+	}
+}
