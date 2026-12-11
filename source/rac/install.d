@@ -3,13 +3,14 @@ import rac;
 import rac.formats;
 import libarchive;
 import std.json;
-import std.file : isDir, readText, remove;
+import std.file : isDir, readText, remove, exists, mkdirRecurse;
 import std.string : fromStringz, toStringz, indexOf;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
 import d2sqlite3;
 import std.algorithm : canFind;
 import rac.database;
+import std.net.curl : download;
 
 /// This module contains functions related to installing packages.
 
@@ -19,11 +20,12 @@ bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions logge
   while (true) {
     auto n = archive_read_data(a, buf.ptr, buf.length);
     if (n < 0) {
-      loggers.error(archive_error_string(a).fromStringz.idup);
+      auto error = archive_error_string(a);
+      loggers.error(error is null ? "Unable to read archive entry" : error.fromStringz.idup);
       return false;
     }
     if (n == 0) return true;
-    if (!sink(buf[0 .. n])) return false;
+    if (!sink(buf[0 .. cast(size_t) n])) return false;
   }
 }
 
@@ -70,15 +72,24 @@ int installPackageFromFile(
   bool reinstall = false;
 
   auto a = archive_read_new();
+  if (a is null) {
+    loggers.error("Unable to initialize archive reader");
+    return 1;
+  }
   scope(exit) archive_read_free(a);
   archive_read_support_filter_all(a);
   archive_read_support_format_all(a);
   if (archive_read_open_filename(a, path.toStringz, 10_240) != ARCHIVE_OK) {
-    loggers.error(archive_error_string(a).fromStringz.idup);
+    auto error = archive_error_string(a);
+    loggers.error(error is null ? "Unable to open archive" : error.fromStringz.idup);
     return 1;
   }
 
   auto disk = archive_write_disk_new();
+  if (disk is null) {
+    loggers.error("Unable to initialize archive writer");
+    return 1;
+  }
   scope(exit) archive_write_free(disk);
   archive_write_disk_set_options(disk, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_PERM |
     ARCHIVE_EXTRACT_UNLINK | ARCHIVE_EXTRACT_SECURE_NODOTDOT);
@@ -86,9 +97,15 @@ int installPackageFromFile(
   archive_entry* e;
   int status;
   while ((status = archive_read_next_header(a, &e)) == ARCHIVE_OK) {
-    string name = archive_entry_pathname(e).fromStringz.idup;
+    auto pathname = archive_entry_pathname(e);
+    if (pathname is null) {
+      loggers.error("Archive entry has no pathname");
+      return 1;
+    }
+    string name = pathname.fromStringz.idup;
 
-    name = name.indexOf('/') < 0 ? "" : name[name.indexOf('/') + 1 .. $];
+    auto separator = name.indexOf('/');
+    name = separator < 0 ? "" : name[separator + 1 .. $];
     if (name == "") {
       continue;
     } else if (name == "car.json") {
@@ -104,26 +121,39 @@ int installPackageFromFile(
     auto hard = archive_entry_hardlink(e);
     if (hard !is null) {
       string target = hard.fromStringz.idup;
-      target = target[target.indexOf('/') + 1 .. $];
+      auto targetSeparator = target.indexOf('/');
+      if (targetSeparator < 0) {
+        loggers.error("Archive hard link has an invalid target");
+        return 1;
+      }
+      target = target[targetSeparator + 1 .. $];
       archive_entry_set_hardlink(e, (root ~ target).toStringz);
     }
 
     if (archive_write_header(disk, e) != ARCHIVE_OK) {
-      loggers.error(archive_error_string(disk).fromStringz.idup);
+      auto error = archive_error_string(disk);
+      loggers.error(error is null ? "Unable to write archive header" : error.fromStringz.idup);
       return 1;
     }
 
     if (!pumpEntry(a, (d) {
-      if (archive_write_data(disk, d.ptr, d.length) < 0) {
-        loggers.error(archive_error_string(disk).fromStringz.idup);
-        return false;
+      size_t written = 0;
+      while (written < d.length) {
+        auto n = archive_write_data(disk, d.ptr + written, d.length - written);
+        if (n <= 0) {
+          auto error = archive_error_string(disk);
+          loggers.error(error is null ? "Unable to write archive entry" : error.fromStringz.idup);
+          return false;
+        }
+        written += cast(size_t) n;
       }
       return true;
     }, loggers)) return 1;
   }
 
   if (status != ARCHIVE_EOF) {
-    loggers.error(archive_error_string(a).fromStringz.idup);
+    auto error = archive_error_string(a);
+    loggers.error(error is null ? "Unable to read archive header" : error.fromStringz.idup);
     return 1;
   }
 
@@ -132,7 +162,7 @@ int installPackageFromFile(
     return 1;
   }
 
-  pkg = new PackageInfo(parseJSON(manifest), files, db);
+  pkg = new PackageInfo(parseJSON(manifest), files, db, loggers);
 
   if (db.packageAlreadyInstalled(pkg.packageName) && !update) {
     loggers.warn(pkg.packageName ~ " was already installed");
@@ -171,6 +201,96 @@ int installPackageFromFile(
     to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
   );
   return 0;
+}
+
+/** 
+ * Download and cache a package.
+ *
+ * Params:
+ *   name = package to cache
+ *   loggers = loggers functions
+ *   db = car installs db
+ *   cacheDir = car cache dir
+ *   root = system root dir
+ *
+ * Returns: success bool
+ */
+bool cachePackage(
+  string name,
+  LogFunctions loggers,
+  Database db,
+  string cacheDir,
+  string root = "/"
+) {
+  auto pkg = db.getPackage(name);
+
+  // this should never be triggered!
+  // do not write code that uses this as an excuse to not
+  // checking before running
+  if (isCached(name, pkg.ver, cacheDir, root)) {
+    loggers.warn("Package is already cached, skipping");
+    return true;
+  }
+
+  loggers.info("Downloading " ~ pkg.url);
+
+  // packages are stored in this way:
+  // {cache dir}/{package name}/{package version}.car.tar.zst
+  string fileDir = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg;
+  mkdirRecurse(fileDir);
+  string filePath = fileDir ~ "/" ~ pkg.ver ~ ".car.tar.zst";
+
+  download(pkg.url, filePath);
+
+  return true;
+}
+
+/** 
+ * Check if a package's specific version is cached.
+ * 
+ * Params:
+ *   pkg = package to check
+ *   ver = version to check
+ *   cacheDir = car cache dir
+ *   root = system root dir
+ */
+bool isCached(
+  string pkg, 
+  string ver,
+  string cacheDir,
+  string root = "/"
+) {
+  return exists(root ~ "/" ~ cacheDir ~ "/" ~ pkg ~ "/" ~ ver ~ ".car.tar.zst");
+}
+
+/** 
+ * Cache and install a remote package by name.
+ * 
+ * Params:
+ *   name = package to install
+ *   loggers = logging funcs
+ *   db = car installs db
+ *   cacheDir = car cache dir
+ *   root = sytsem root dir
+ *   update = set to true for running updates
+ */
+int installRemotePackage(
+  string name,
+  LogFunctions loggers,
+  Database db,
+  string cacheDir = "/var/cache/car",
+  string root = "/",
+  bool update = false
+) {
+  auto pkg = db.getPackage(name);
+  string ver = pkg.ver;
+
+  if (!isCached(pkg.pkg, ver, cacheDir, root)) {
+    if (!cachePackage(name, loggers, db, cacheDir, root)) return 1;
+  }
+
+  string file = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
+  return installPackageFromFile(file, loggers, db, root, update, name);
 }
 
 /**

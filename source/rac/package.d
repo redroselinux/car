@@ -61,6 +61,7 @@ class Rac {
     string function(string) ask,
     string root,
     string configDir,
+    string cacheDir,
     bool interactive
   ) {
     auto initTimer = StopWatch(AutoStart.yes);
@@ -69,6 +70,7 @@ class Rac {
 
     this.root = root;
     this.configDir = configDir;
+    this.cacheDir = cacheDir;
 
     initRac();
     initDatabase();
@@ -91,6 +93,9 @@ class Rac {
   /// Config directory based on root, usually /etc/car
   private string configDir;
 
+  /// Cache directory based on root, usually /var/cache/car
+  private string cacheDir;
+
   /// Use interactive elements.
   private bool interactive;
 
@@ -104,6 +109,7 @@ class Rac {
   public void updateRootDir(string root) {
     this.root = root;
     this.configDir = root ~ configDir;
+    this.cacheDir = root ~ cacheDir;
 
     initRac();
     initDatabase();
@@ -118,6 +124,7 @@ class Rac {
    */
   public final void initRac() {
     mkdirRecurse(configDir);
+    mkdirRecurse(cacheDir);
   }
 
   /** 
@@ -197,7 +204,12 @@ class Rac {
           loggers.error("Failed to install " ~ pkg);
           result.code = 1;
         }
-      } else if (type == PackageInstallType.Remote) {}
+      } else if (type == PackageInstallType.Remote) {
+        if (installRemotePackage(pkg, loggers, db, cacheDir, root)) {
+          loggers.error("Failed to install " ~ pkg);
+          result.code = 1;
+        }
+      }
     }
 
     return result;

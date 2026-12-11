@@ -34,7 +34,7 @@ enum OperationType {
 int runOperations(Operation[] ops, string root, bool neverInteract) {
   Rac rac = new Rac(
     &log.verbose, &log.error, &log.info, &log.warn,
-    &log.done, &log.ok, &log.ask, root, root ~ "/etc/car", !neverInteract
+    &log.done, &log.ok, &log.ask, root, root ~ "/etc/car", root ~ "/var/cache/car", !neverInteract
   );
 
   int am = 0;
@@ -44,15 +44,20 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
   foreach (op; ops) {
     am++;
 
-    if (op.type == OperationType.InstallLocal) {
+    if (op.type == OperationType.InstallLocal || op.type == OperationType.InstallRemote) {
       if (!isRoot() && root == "/") {
         log.error("Must be root to install packages in system dirs");
         return 13;
       }
 
       PackageInstallType[string] packages;
+
+      PackageInstallType installType = op.type == OperationType.InstallLocal
+        ? PackageInstallType.Local
+        : PackageInstallType.Remote;
+
       foreach (path; op.selections) {
-        packages[path] = PackageInstallType.Local;
+        packages[path] = installType;
       }
 
       int result = rac.packagesInstall(packages).code;

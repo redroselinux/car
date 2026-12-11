@@ -75,12 +75,13 @@ class PackageInfo {
    * auto pkg = new PackageInfo(parseJSON(getFile("/car.json")), allFiles());
    * ---
    */
-  public this(JSONValue manifest, string[] files, Database db) {
+  public this(JSONValue manifest, string[] files, Database db, LogFunctions loggers) {
+    this.loggers = loggers;
+
     // Required fields
     try {
       this.packageName = manifest["package"].get!string;
       this.packageVersion = SemVer(manifest["version"].get!string);
-      this.packageLicense = manifest["license"].get!string;
 
       assert(packageVersion.isValid, "Package version is not valid");
     } catch (JSONException e) {
@@ -91,6 +92,7 @@ class PackageInfo {
     // Optional fields
     try {
       // FIXME: if one field is missing the others are not checked
+      this.packageLicense = manifest["license"].get!string;
       this.packageDescription = manifest["description"].get!string;
       this.packageNotes = manifest["notes"].array.map!(v => v.str).array;
       this.commands = manifest["execute"].array.map!(v => v.str).array;

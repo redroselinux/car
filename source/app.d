@@ -11,8 +11,8 @@ import log;
 
 bool isCommand(string arg) {
   return (
-    arg == "install" || arg == "delete" || arg == "repo" || 
-    arg == "generate" || arg == "--root" ||
+    arg == "install" || arg == "delete" || arg == "repo" ||
+    arg == "generate" || arg == "listup" || arg == "--root" ||
     arg == "--never-interact"
   );
 }
@@ -62,14 +62,13 @@ int main(string[] args) {
 
     if (arg == "install") {
       Operation op;
-      op.type = OperationType.InstallLocal;
 
-      if (accessArgsMember(i) != "--local") {
-        log.error("Only install --local is supported for now.");
-        return 2;
+      if (i < args.length && args[i] == "--local") {
+        op.type = OperationType.InstallLocal;
+        i++;
+      } else {
+        op.type = OperationType.InstallRemote;
       }
-
-      i++;
 
       while (i < args.length && !isCommand(args[i])) {
         op.selections ~= args[i++];
