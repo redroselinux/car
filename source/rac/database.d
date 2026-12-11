@@ -150,7 +150,7 @@ string[] getRepos(Database db) {
 }
 
 /** 
- * 
+ * Write a package to the packagelist.
  * 
  * Params:
  *   db = car installs db
@@ -160,10 +160,10 @@ bool writePackageToList(Database db, RepoNode pkg) {
   db.run("BEGIN TRANSACTION;");
   try {
     db.execute(`
-      INSERT INTO package_list (
-        package, url, version, description, license
-      ) VALUES (?, ?, ?, ?, ?);
-    `, pkg.pkg, pkg.url, pkg.ver, pkg.description, pkg.license);
+      INSERT OR REPLACE INTO package_list (
+        package, url, version, description, license, checksum
+      ) VALUES (?, ?, ?, ?, ?, ?);
+    `, pkg.pkg, pkg.url, pkg.ver, pkg.description, pkg.license, pkg.checksum);
   } catch (SqliteException) {
     return false;
   }
@@ -184,4 +184,36 @@ bool deleteTable(Database db, string table) {
   } catch (SqliteException) {
     return false;
   } return true;
+}
+
+/** 
+ * Get a package.
+ *
+ * Params:
+ *   db = car installs db
+ *   pkg = package name
+ *
+ * Returns:
+ *   RepoNode that equals RepoNode.init if the package isnt found
+ */
+RepoNode getPackage(Database db, string pkg) {
+  auto stmt = db.prepare(
+    "SELECT package, url, version, license, description, checksum " ~ 
+    "FROM package_list WHERE package = ?"
+  );
+
+  stmt.bind(1, pkg);
+
+  foreach (row; stmt.execute()) {
+    return RepoNode(
+      row.peek!string(0),
+      row.peek!string(1),
+      row.peek!string(2),
+      row.peek!string(3),
+      row.peek!string(4),
+      row.peek!string(5)
+    );
+  }
+
+  return RepoNode.init;
 }
