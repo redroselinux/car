@@ -116,7 +116,7 @@ class Rac {
    * Initializes/creates all files/directories required for
    * Rac (Car) to run.
    */
-  public void initRac() {
+  public final void initRac() {
     mkdirRecurse(configDir);
   }
 
@@ -127,12 +127,19 @@ class Rac {
    * Params:
    *   url = link to repos.json
    */
-  public void initRepos(string url) {
-    db.writeRepos(
+  public RacResult initRepos(string url) {
+    RacResult result;
+    result.code = 0;
+    
+    if (!db.writeRepos(
       pickRepositories(
         db, interactive, url, loggers
       )
-    );
+    )) {
+      result.code = 1;
+    }
+
+    return result;
   }
 
   /**
@@ -143,7 +150,7 @@ class Rac {
    *   This must be called EVERY time you change rootDir
    *   or configDir.
    */
-  public void initDatabase() {
+  public final void initDatabase() {
     string path = configDir ~ "/installs.db";
     db = Database(path);
 
@@ -211,6 +218,18 @@ class Rac {
         loggers.error("Failed to delete " ~ pkg);
         result.code = 1;
       }
+    }
+
+    return result;
+  }
+
+  /// Update the packagelist.
+  public RacResult updateList() {
+    RacResult result;
+    result.code = 0;
+
+    if (!listup(db.getRepos(), db, loggers)) {
+      result.code = 1;
     }
 
     return result;

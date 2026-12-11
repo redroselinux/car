@@ -1,6 +1,7 @@
 module rac.database;
 import rac.formats;
 import d2sqlite3;
+import rac.repo;
 
 /// Functions to use with a database from a Rac class.
 
@@ -128,4 +129,59 @@ bool writeRepos(Database db, string[] urls) {
   }
   db.run("COMMIT;");
   return true;
+}
+
+/**
+ * Get all installed repositories.
+ * 
+ * Params:
+ *   db = car installs db
+ */
+string[] getRepos(Database db) {
+  auto stmt = db.prepare("SELECT * FROM repos");
+
+  string[] files;
+
+  foreach (row; stmt.execute()) {
+    files ~= row.peek!string(0);
+  }
+
+  return files;
+}
+
+/** 
+ * 
+ * 
+ * Params:
+ *   db = car installs db
+ *   pkg = package to write
+ */
+bool writePackageToList(Database db, RepoNode pkg) {
+  db.run("BEGIN TRANSACTION;");
+  try {
+    db.execute(`
+      INSERT INTO package_list (
+        package, url, version, description, license
+      ) VALUES (?, ?, ?, ?, ?);
+    `, pkg.pkg, pkg.url, pkg.ver, pkg.description, pkg.license);
+  } catch (SqliteException) {
+    return false;
+  }
+  db.run("COMMIT;");
+  return true;
+}
+
+/** 
+ * Delete a table.
+ * 
+ * Params:
+ *   db = car installs db
+ *   table = table to delete
+ */
+bool deleteTable(Database db, string table) {
+  try {
+    db.execute("DELETE FROM " ~ table ~ ";");
+  } catch (SqliteException) {
+    return false;
+  } return true;
 }
