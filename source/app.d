@@ -135,6 +135,14 @@ int main(string[] args) {
       continue;
     }
 
+    if (arg == "listup") {
+      Operation op;
+      op.type = OperationType.Listup;
+
+      ops ~= op;
+      continue;
+    }
+
     log.error("Unknown argument: " ~ arg);
     return 2;
   }

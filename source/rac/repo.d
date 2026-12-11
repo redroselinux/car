@@ -176,3 +176,78 @@ void generatePackageList(string directory, string output, string urlPrefix, LogF
   output.write(generated.toPrettyString() ~ "\n");
   loggers.info("Wrote to " ~ output);
 }
+
+/** 
+ * Parse a packagelist.
+ * 
+ * Params:
+ *   list = packagelist parsed as json
+ *
+ * History:
+ *   I wrote this while eating terrible food (made by me).
+ */
+RepoNode[] getPackagesFromPackagelist(JSONValue list, LogFunctions loggers) {
+  RepoNode[] result;
+
+  foreach (pkg; list.array) {
+    RepoNode node;
+    node.description = "";
+    node.license = "";
+
+    try {
+      node.pkg = pkg["package"].get!string;
+    } catch (Exception) {
+      // yes, it is a reference.
+      loggers.warn("Skipping package (No Name)");
+      continue;
+    }
+
+    try {
+      node.checksum = pkg["checksum"].get!string;
+      node.url = pkg["url"].get!string;
+      node.ver = pkg["version"].get!string;
+    } catch (Exception) {
+      loggers.warn("Broken package entry for " ~ node.pkg);
+      continue;
+    }
+
+    try {
+      node.description = pkg["description"].get!string;
+      node.license = pkg["license"].get!string;
+    } catch (Exception) { /* optional */ }
+
+    result ~= node;
+  }
+
+  return result;
+}
+
+/** 
+ * Update package lists
+ *
+ * Params:
+ *   repos = repos to fetch from
+ *   db = car installs database
+ */
+bool listup(string[] repos, Database db, LogFunctions loggers) {
+  RepoNode[] packages;
+
+  foreach (url; repos) {
+    loggers.info("Updating " ~ url);
+
+    auto packagelist = parseJSON(get(url));
+    auto parsed = getPackagesFromPackagelist(packagelist, loggers);
+    packages ~= parsed;
+  }
+
+  db.deleteTable("package_list");
+
+  foreach (pkg; packages) {
+    if (!db.writePackageToList(pkg)) {
+      loggers.error("Failed to write package " ~ pkg.pkg ~ " to package_list");
+      return false;
+    }
+  }
+
+  return true;
+}

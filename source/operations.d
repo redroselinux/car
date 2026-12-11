@@ -14,7 +14,7 @@ struct Operation {
 
 enum OperationType {
   InstallLocal, InstallRemote,
-  Delete, InitRepos
+  Delete, InitRepos, Listup
 }
 
 /**
@@ -39,8 +39,11 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
 
   int am = 0;
 
+  int allops_result = 0;
+
   foreach (op; ops) {
     am++;
+
     if (op.type == OperationType.InstallLocal) {
       if (!isRoot() && root == "/") {
         log.error("Must be root to install packages in system dirs");
@@ -51,23 +54,35 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       foreach (path; op.selections) {
         packages[path] = PackageInstallType.Local;
       }
-      rac.packagesInstall(packages);
+
+      int result = rac.packagesInstall(packages).code;
+      if (result != 0) allops_result = result;
     } else if (op.type == OperationType.Delete) {
       if (!isRoot() && root == "/") {
         log.error("Must be root to delete packages in system dirs");
         return 13;
       }
 
-      rac.packagesDelete(op.selections);
+      int result = rac.packagesDelete(op.selections).code;
+      if (result != 0) allops_result = result;
     } else if (op.type == OperationType.InitRepos) {
       if (!isRoot() && root == "/") {
         log.error("Must be root to add repos");
         return 13;
       }
 
-      rac.initRepos(op.selections[0]);
+      int result = rac.initRepos(op.selections[0]).code;
+      if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.Listup) {
+      if (!isRoot() && root == "/") {
+        log.error("Must be root to update the packagelist");
+        return 13;
+      }
+
+      int result = rac.updateList().code;
+      if (result != 0) allops_result = result;
     }
   }
 
-  return 0;
+  return allops_result;
 }
