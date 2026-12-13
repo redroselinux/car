@@ -1,16 +1,20 @@
 module rac.install;
-import rac;
+import std.file : isDir, readText, remove, exists, mkdirRecurse;
+import std.datetime.stopwatch : StopWatch, AutoStart;
+import std.string : fromStringz, toStringz, indexOf;
+import std.digest.sha : sha256Of;
+import std.digest : toHexString;
+import std.net.curl : download;
+import std.algorithm : canFind;
+import std.stdio : File;
+import std.uni : sicmp;
+import std.conv : to;
+import rac.database;
 import rac.formats;
 import libarchive;
-import std.json;
-import std.file : isDir, readText, remove, exists, mkdirRecurse;
-import std.string : fromStringz, toStringz, indexOf;
-import std.datetime.stopwatch : StopWatch, AutoStart;
-import std.conv : to;
 import d2sqlite3;
-import std.algorithm : canFind;
-import rac.database;
-import std.net.curl : download;
+import std.json;
+import rac;
 
 /// This module contains functions related to installing packages.
 
@@ -27,6 +31,19 @@ bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions logge
     if (n == 0) return true;
     if (!sink(buf[0 .. cast(size_t) n])) return false;
   }
+}
+
+/** 
+ * check checksum of a file
+ * 
+ * Params:
+ *   file = file to check
+ *   expectedChecksum = return true if this and the returned checksum are the same
+ */
+bool checksumCorrect(string file, string expectedChecksum) {
+  auto hash = sha256Of(File(file, "rb").byChunk(64 * 1024));
+  auto hex = toHexString(hash);
+  return sicmp(hex[], expectedChecksum) == 0;
 }
 
 /**
@@ -257,6 +274,12 @@ bool cachePackage(
   string filePath = fileDir ~ "/" ~ pkg.ver ~ ".car.tar.zst";
 
   download(pkg.url, filePath);
+
+  // FIXME: maybe add the same to actuall insallation??
+  if (!checksumCorrect(filePath, pkg.checksum)) {
+    loggers.error("The checksum from the packagelist does not match.");
+    return false;
+  }
 
   return true;
 }
