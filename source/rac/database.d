@@ -217,3 +217,18 @@ RepoNode getPackage(Database db, string pkg) {
 
   return RepoNode.init;
 }
+
+/**
+ * Get all installed packages and their versions.
+ */
+string[string] getInstalledPackages(Database db) {
+  auto stmt = db.prepare("SELECT name, version FROM installed_packages");
+
+  string[string] packages;
+
+  foreach (row; stmt.execute()) {
+    packages[row.peek!string(0)] = row.peek!string(1);
+  }
+
+  return packages;
+}

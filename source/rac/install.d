@@ -61,7 +61,9 @@ int installPackageFromFile(
   Database db,
   string root = "/",
   bool update = false,
-  string expectedPackageName = ""
+  string expectedPackageName = "",
+  string cacheDir = "/var/cache/car",
+  string expectedPackageVersion = ""
 ) {
   auto installTimer = StopWatch(AutoStart.yes);
 
@@ -171,19 +173,25 @@ int installPackageFromFile(
   }
 
   if (update) {
+    auto oldFiles = db.packageFilesList(expectedPackageName);
     db.deletePackageRecord(expectedPackageName);
 
-    foreach (file; db.packageFilesList(expectedPackageName)) {
+    foreach (file; oldFiles) {
       if (!files.canFind(file)) {
-        remove(file);
+        auto fullPath = root ~ (file.length > 0 && file[0] == '/' ? file : "/" ~ file);
+        if (exists(fullPath) && !fullPath.isDir()) {
+          remove(fullPath);
+        }
       }
     }
   }
 
-  string[] extraRemoteInstalls;
   foreach (dep; pkg.deps) {
     if (dep.resolutionStatus == DependencyResolution.NotInstalled) {
-      extraRemoteInstalls ~= dep.packageName;
+      if (installRemotePackage(dep.packageName, loggers, db, cacheDir, root, false) != 0) {
+        loggers.error("Failed to install dependency " ~ dep.packageName);
+        return 1;
+      }
     } else if (dep.resolutionStatus == DependencyResolution.InstalledWrongVersion) {
       loggers.error(
         dep.packageName ~ " is installed, but does not satisfy " ~
@@ -193,6 +201,14 @@ int installPackageFromFile(
   }
 
   pkg.writeRecords();
+
+  if (update && expectedPackageName != "" && expectedPackageVersion != "") {
+    db.execute(
+      "UPDATE installed_packages SET version = (?) WHERE name = (?)",
+      expectedPackageVersion,
+      expectedPackageName
+    );
+  }
 
   installTimer.stop();
   auto t = (installTimer.peek.total!"usecs" + 50) / 100;
@@ -290,7 +306,7 @@ int installRemotePackage(
   }
 
   string file = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
-  return installPackageFromFile(file, loggers, db, root, update, name);
+  return installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
 }
 
 /**
@@ -318,7 +334,7 @@ int deleteInstalledPackage(
   auto files = db.packageFilesList(name);
   db.deletePackageRecord(name);
   foreach (file; files) {
-    file = "/" ~ file;
+    file = root ~ (file.length > 0 && file[0] == '/' ? file : "/" ~ file);
     try {
       if (!file.isDir()) file.remove();
     } catch (Exception e) {

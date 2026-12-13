@@ -1,6 +1,7 @@
 module rac;
 import rac.install;
 import rac.database;
+import rac.update;
 import rac.repo;
 import d2sqlite3;
 import std.datetime.stopwatch : StopWatch, AutoStart;
@@ -243,6 +244,14 @@ class Rac {
     if (!listup(db.getRepos(), db, loggers)) {
       result.code = 1;
     }
+
+    return result;
+  }
+
+  // Update the system.
+  public RacResult updateSys() {
+    RacResult result;
+    result.code = updateSystem(db, loggers, root, cacheDir, interactive);
 
     return result;
   }
