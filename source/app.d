@@ -4,16 +4,14 @@ import rac.repo;
 import rac;
 import log;
 
-// TODO: repo list
-// TODO: listup 
-// TODO: install (without --local will be remote)
-// TODO: update 
+// TODO: repo list command
+// TODO: update command
 
 bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
-    arg == "--never-interact"
+    arg == "--never-interact" || arg == "update"
   );
 }
 
@@ -138,6 +136,13 @@ int main(string[] args) {
       Operation op;
       op.type = OperationType.Listup;
 
+      ops ~= op;
+      continue;
+    }
+
+    if (arg == "update") {
+      Operation op;
+      op.type = OperationType.UpdateSys;
       ops ~= op;
       continue;
     }

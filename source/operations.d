@@ -14,7 +14,17 @@ struct Operation {
 
 enum OperationType {
   InstallLocal, InstallRemote,
-  Delete, InitRepos, Listup
+  Delete, InitRepos, Listup, UpdateSys
+}
+
+private void rootCheckWrap(string reason, string root) {
+  import core.stdc.stdlib : exit;
+
+  // TODO: maybe instead check for perms on that directory??
+  if (!isRoot() && root == "/") {
+    log.error("Must be root to " ~ reason ~ " in system dirs");
+    exit(13);
+  }
 }
 
 /**
@@ -45,10 +55,7 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
     am++;
 
     if (op.type == OperationType.InstallLocal || op.type == OperationType.InstallRemote) {
-      if (!isRoot() && root == "/") {
-        log.error("Must be root to install packages in system dirs");
-        return 13;
-      }
+      "install packages".rootCheckWrap(root);
 
       PackageInstallType[string] packages;
 
@@ -63,30 +70,26 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       int result = rac.packagesInstall(packages).code;
       if (result != 0) allops_result = result;
     } else if (op.type == OperationType.Delete) {
-      if (!isRoot() && root == "/") {
-        log.error("Must be root to delete packages in system dirs");
-        return 13;
-      }
+      "delete packages".rootCheckWrap(root);
 
       int result = rac.packagesDelete(op.selections).code;
       if (result != 0) allops_result = result;
     } else if (op.type == OperationType.InitRepos) {
-      if (!isRoot() && root == "/") {
-        log.error("Must be root to add repos");
-        return 13;
-      }
+      "edit repos".rootCheckWrap(root);
 
       int result = rac.initRepos(op.selections[0]).code;
       if (result != 0) allops_result = result;
     } else if (op.type == OperationType.Listup) {
-      if (!isRoot() && root == "/") {
-        log.error("Must be root to update the packagelist");
-        return 13;
-      }
+      "edit repos".rootCheckWrap(root);
 
       int result = rac.updateList().code;
       if (result != 0) allops_result = result;
-    }
+    } else if (op.type == OperationType.UpdateSys) {
+      "edit repos and update all packages".rootCheckWrap(root);
+      
+      int result = rac.updateSys().code;
+      if (result != 0) allops_result = result;
+    } 
   }
 
   return allops_result;
