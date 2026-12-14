@@ -1,0 +1,102 @@
+module operations;
+import rac;
+import rac.install;
+import rac.database;
+import rac.repo;
+import utils;
+import log;
+
+/// An operation to be called from Rac.
+struct Operation {
+  OperationType type;
+  string[] selections;
+}
+
+enum OperationType {
+  InstallLocal, InstallRemote, ConvertDebInstall,
+  Delete, InitRepos, Listup, UpdateSys
+}
+
+private void rootCheckWrap(string reason, string root) {
+  import core.stdc.stdlib : exit;
+
+  // TODO: maybe instead check for perms on that directory??
+  if (!isRoot() && root == "/") {
+    log.error("Must be root to " ~ reason ~ " in system dirs");
+    exit(13);
+  }
+}
+
+/**
+ * Run all operations in an Operation[].
+ *
+ * Params:
+ *   ops = operations to run
+ *   root = root directory of the system
+ *   neverInteract = do not show interactive prompts
+ *
+ * Returns:
+ *   Unix exit code
+ *
+ * See_Also:
+ *   Operation
+ */
+int runOperations(Operation[] ops, string root, bool neverInteract) {
+  Rac rac = new Rac(
+    &log.verbose, &log.error, &log.info, &log.warn,
+    &log.done, &log.ok, &log.ask, root, root ~ "/etc/car", root ~ "/var/cache/car", !neverInteract
+  );
+
+  int am = 0;
+
+  int allops_result = 0;
+
+  foreach (op; ops) {
+    am++;
+
+    if (
+      op.type == OperationType.InstallLocal || 
+      op.type == OperationType.InstallRemote ||
+      op.type == OperationType.ConvertDebInstall
+    ) {
+      "install packages".rootCheckWrap(root);
+
+      PackageInstallType[string] packages;
+
+      PackageInstallType installType = op.type == OperationType.InstallLocal
+        ? PackageInstallType.Local
+        : (op.type == OperationType.ConvertDebInstall
+          ? PackageInstallType.ConvertLocal 
+          : PackageInstallType.Remote);
+
+      foreach (path; op.selections) {
+        packages[path] = installType;
+      }
+
+      int result = rac.packagesInstall(packages).code;
+      if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.Delete) {
+      "delete packages".rootCheckWrap(root);
+
+      int result = rac.packagesDelete(op.selections).code;
+      if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.InitRepos) {
+      "edit repos".rootCheckWrap(root);
+
+      int result = rac.initRepos(op.selections[0]).code;
+      if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.Listup) {
+      "edit repos".rootCheckWrap(root);
+
+      int result = rac.updateList().code;
+      if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.UpdateSys) {
+      "edit repos and update all packages".rootCheckWrap(root);
+      
+      int result = rac.updateSys().code;
+      if (result != 0) allops_result = result;
+    }
+  }
+
+  return allops_result;
+}

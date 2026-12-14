@@ -1,3 +1,17 @@
+.dub
+docs.json
+__dummy.html
+docs/
 /car
-# my beautiful folder organization :3
-.directory
+car.so
+car.dylib
+car.dll
+libcar.a
+car.a
+car.lib
+car-test-*
+*.exe
+*.pdb
+*.o
+*.obj
+*.lst
