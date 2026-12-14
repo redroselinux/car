@@ -19,7 +19,8 @@ bool addPackageRecord(Database db, PackageInfo from) {
   try {
     db.execute(
       "INSERT INTO installed_packages (name, hold, version) VALUES (?, ?, ?)",
-      from.packageName, false, from.packageVersion.toString()
+      from.packageName, false,
+      from.packageVersionString.length ? from.packageVersionString : "invalid"
     );
   } catch (SqliteException) {
     return false;

@@ -37,6 +37,9 @@ class PackageInfo {
    */
   public string packageName;
 
+  /// Original version string from the package manifest.
+  public string packageVersionString;
+
   /// Version of the package.
   public SemVer packageVersion;
 
@@ -81,7 +84,8 @@ class PackageInfo {
     // Required fields
     try {
       this.packageName = manifest["package"].get!string;
-      this.packageVersion = SemVer(manifest["version"].get!string);
+      this.packageVersionString = manifest["version"].get!string;
+      this.packageVersion = SemVer(this.packageVersionString);
 
       assert(packageVersion.isValid, "Package version is not valid");
     } catch (JSONException e) {

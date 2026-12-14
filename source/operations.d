@@ -13,7 +13,7 @@ struct Operation {
 }
 
 enum OperationType {
-  InstallLocal, InstallRemote,
+  InstallLocal, InstallRemote, ConvertDebInstall,
   Delete, InitRepos, Listup, UpdateSys
 }
 
@@ -54,14 +54,20 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
   foreach (op; ops) {
     am++;
 
-    if (op.type == OperationType.InstallLocal || op.type == OperationType.InstallRemote) {
+    if (
+      op.type == OperationType.InstallLocal || 
+      op.type == OperationType.InstallRemote ||
+      op.type == OperationType.ConvertDebInstall
+    ) {
       "install packages".rootCheckWrap(root);
 
       PackageInstallType[string] packages;
 
       PackageInstallType installType = op.type == OperationType.InstallLocal
         ? PackageInstallType.Local
-        : PackageInstallType.Remote;
+        : (op.type == OperationType.ConvertDebInstall
+          ? PackageInstallType.ConvertLocal 
+          : PackageInstallType.Remote);
 
       foreach (path; op.selections) {
         packages[path] = installType;
@@ -89,7 +95,7 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       
       int result = rac.updateSys().code;
       if (result != 0) allops_result = result;
-    } 
+    }
   }
 
   return allops_result;
