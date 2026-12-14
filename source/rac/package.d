@@ -7,12 +7,14 @@ import d2sqlite3;
 import std.datetime.stopwatch : StopWatch, AutoStart;
 import std.conv : to;
 import std.file : mkdirRecurse;
+import std.string :replace;
+import std.path : baseName, buildPath, stripExtension;
 
 /// Main module for Rac including the main class and some other stuff
 
 /// Package installation types for packagesInstall
 enum PackageInstallType {
-  Local, Remote
+  Local, Remote, ConvertLocal
 }
 
 struct RacResult {
@@ -208,6 +210,18 @@ class Rac {
       } else if (type == PackageInstallType.Remote) {
         if (installRemotePackage(pkg, loggers, db, cacheDir, root)) {
           loggers.error("Failed to install " ~ pkg);
+          result.code = 1;
+        }
+      } else if (type == PackageInstallType.ConvertLocal) {
+        if (convertFromDpkg(pkg, loggers, cacheDir) != 0) {
+          loggers.error("Failed to convert " ~ pkg);
+          result.code = 1;
+          continue;
+        }
+
+        string converted = buildPath(cacheDir, pkg.baseName.stripExtension ~ ".car.tar.zst");
+        if (installPackageFromFile(converted, loggers, db, root) != 0) {
+          loggers.error("Failed to install converted package " ~ pkg);
           result.code = 1;
         }
       }

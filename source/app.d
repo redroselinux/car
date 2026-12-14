@@ -5,13 +5,12 @@ import rac;
 import log;
 
 // TODO: repo list command
-// TODO: update command
 
 bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
-    arg == "--never-interact" || arg == "update"
+    arg == "--never-interact" || arg == "update" || arg == "--debian"
   );
 }
 
@@ -63,6 +62,9 @@ int main(string[] args) {
 
       if (i < args.length && args[i] == "--local") {
         op.type = OperationType.InstallLocal;
+        i++;
+      } else if (i < args.length && args[i] == "--debian") {
+        op.type = OperationType.ConvertDebInstall;
         i++;
       } else {
         op.type = OperationType.InstallRemote;

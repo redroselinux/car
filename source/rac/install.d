@@ -1,11 +1,15 @@
 module rac.install;
-import std.file : isDir, readText, remove, exists, mkdirRecurse;
-import std.datetime.stopwatch : StopWatch, AutoStart;
-import std.string : fromStringz, toStringz, indexOf;
+import std.file : dirEntries, exists, isDir, mkdirRecurse, readText, remove, rename, rmdirRecurse, SpanMode, write;
+import std.string : fromStringz, indexOf, split, splitLines, strip, toLower, toStringz;
+import std.path : absolutePath, baseName, buildPath, relativePath, stripExtension;
+import std.algorithm : canFind, findSplit, startsWith;
+import std.datetime.stopwatch : AutoStart, StopWatch;
+import std.exception : collectException, enforce;
+import std.regex : matchFirst, regex;
+import std.process : Config, execute;
 import std.digest.sha : sha256Of;
 import std.digest : toHexString;
 import std.net.curl : download;
-import std.algorithm : canFind;
 import std.stdio : File;
 import std.uni : sicmp;
 import std.conv : to;
@@ -177,7 +181,7 @@ int installPackageFromFile(
   }
 
   if (!foundManifest) {
-    loggers.error("Did not find /car.json in the package.");
+    loggers.error("Archive " ~ path ~ " does not contain /car.json");
     return 1;
   }
 
@@ -203,20 +207,6 @@ int installPackageFromFile(
     }
   }
 
-  foreach (dep; pkg.deps) {
-    if (dep.resolutionStatus == DependencyResolution.NotInstalled) {
-      if (installRemotePackage(dep.packageName, loggers, db, cacheDir, root, false) != 0) {
-        loggers.error("Failed to install dependency " ~ dep.packageName);
-        return 1;
-      }
-    } else if (dep.resolutionStatus == DependencyResolution.InstalledWrongVersion) {
-      loggers.error(
-        dep.packageName ~ " is installed, but does not satisfy " ~
-        dep.versionRange.toString());
-      return 1;
-    }
-  }
-
   pkg.writeRecords();
 
   if (update && expectedPackageName != "" && expectedPackageVersion != "") {
@@ -228,9 +218,26 @@ int installPackageFromFile(
   }
 
   installTimer.stop();
+
+  // dependencies do not count in install timer (of course lmfao)
+  foreach (dep; pkg.deps) {
+    if (dep.resolutionStatus == DependencyResolution.NotInstalled) {
+      if (installRemotePackage(dep.packageName, loggers, db, cacheDir, root, false) != 0) {
+        loggers.error("Failed to install dependency " ~ dep.packageName);
+        loggers.warn("Skipping failed install");
+      }
+    } else if (dep.resolutionStatus == DependencyResolution.InstalledWrongVersion) {
+      loggers.error(
+        dep.packageName ~ " is installed, but does not satisfy " ~
+        dep.versionRange.toString());
+      return 1;
+    }
+  }
+
   auto t = (installTimer.peek.total!"usecs" + 50) / 100;
   loggers.ok(
-    update ? "Updated " : (reinstall ? "Reinstalled " : "Installed ") ~ pkg.packageName ~ " successfully in " ~
+    update ? "Updated " : (reinstall ? "Reinstalled " : "Installed ") ~ "\033[1m" ~
+    pkg.packageName ~ "\033[0m(" ~ pkg.packageVersionString ~ ") successfully in " ~ 
     to!string(t / 10) ~ "." ~ to!string(t % 10) ~ "ms"
   );
   return 0;
@@ -256,6 +263,11 @@ bool cachePackage(
   string root = "/"
 ) {
   auto pkg = db.getPackage(name);
+
+  if (pkg.url == "") {
+    loggers.error(name ~ " is not in the package list");
+    return false;
+  }
 
   // this should never be triggered!
   // do not write code that uses this as an excuse to not
@@ -322,6 +334,11 @@ int installRemotePackage(
   bool update = false
 ) {
   auto pkg = db.getPackage(name);
+  if (pkg.pkg == "" || pkg.url == "") {
+    loggers.error(name ~ " is not available");
+    return 1;
+  }
+
   string ver = pkg.ver;
 
   if (!isCached(pkg.pkg, ver, cacheDir, root)) {
@@ -329,7 +346,14 @@ int installRemotePackage(
   }
 
   string file = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
-  return installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
+  int result = installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
+  if (result != 0 && exists(file)) {
+    loggers.warn("Cached package " ~ name ~ " failed validation; retrying download");
+    collectException(remove(file));
+    if (!cachePackage(name, loggers, db, cacheDir, root)) return 1;
+    result = installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
+  }
+  return result;
 }
 
 /**
@@ -374,4 +398,175 @@ int deleteInstalledPackage(
   );
 
   return 0;
+}
+
+/** 
+ * Convert a .deb package to .car.tar.zst. 
+ *
+ * The result is written to:
+ * {root}/{cacheDir}/{.deb file name without ".deb"}.car.tar.zst
+ *
+ * Params:
+ *   dotDebFile = .deb package to convert
+ *   loggers = user-defined loggers
+ *   root = system root dir
+ *   cacheDir = car cache dir
+ */
+int convertFromDpkg(
+  string dotDebFile, 
+  LogFunctions loggers,
+  string root = "/", 
+  string cacheDir = "/var/cache/car"
+) {
+  try {
+    string deb = absolutePath(dotDebFile);
+    if (!exists(deb)) {
+      loggers.error("No such file: " ~ deb);
+      return 1;
+    }
+ 
+    string outDir = absolutePath(root ~ "/" ~ cacheDir);
+    string work = outDir ~ "/convert-deb.tmp";
+    if (exists(work)) rmdirRecurse(work);
+    mkdirRecurse(work);
+    scope(exit) collectException(rmdirRecurse(work));
+ 
+    auto members = execute(["ar", "t", deb]);
+    if (members.status != 0) {
+      loggers.error("ar failed: " ~ members.output.strip);
+      return 1;
+    }
+ 
+    string controlTar, dataTar;
+    foreach (member; members.output.splitLines) {
+      foreach (ext; ["", ".gz", ".xz", ".zst", ".bz2", ".lzma"]) {
+        if (member == "control.tar" ~ ext) controlTar = member;
+        if (member == "data.tar" ~ ext) dataTar = member;
+      }
+    }
+    if (controlTar == "" || dataTar == "") {
+      loggers.error("Not a valid .deb package: " ~ deb);
+      return 1;
+    }
+ 
+    auto unpack = execute(["ar", "x", deb, controlTar, dataTar],
+      null, Config.none, size_t.max, work);
+    if (unpack.status != 0) {
+      loggers.error("ar failed: " ~ unpack.output.strip);
+      return 1;
+    }
+ 
+    auto control = execute(["tar", "-xOf", buildPath(work, controlTar), "./control"]);
+    if (control.status != 0) {
+      control = execute(["tar", "-xOf", buildPath(work, controlTar), "control"]);
+    }
+    if (control.status != 0) {
+      loggers.error("Unable to read the control file: " ~ control.output.strip);
+      return 1;
+    }
+ 
+    string[string] fields;
+    string key;
+    foreach (line; control.output.splitLines) {
+      if (line.startsWith(" ", "\t")) {
+        if (key != "") fields[key] ~= "\n" ~ line.strip;
+        continue;
+      }
+      auto parts = line.findSplit(":");
+      if (parts[1] == "") continue;
+      key = parts[0].toLower;
+      fields[key] = parts[2].strip;
+    }
+ 
+    string name = fields.get("package", "");
+    if (name.matchFirst(regex(`^[a-z0-9][a-z0-9+.-]+$`)).empty) {
+      loggers.error("Missing or invalid package name");
+      return 1;
+    }
+ 
+    string debVersion = fields.get("version", "");
+    auto epoch = debVersion.findSplit(":");
+    string upstream = epoch[1] == "" ? debVersion : epoch[2];
+    auto v = upstream.matchFirst(regex(`^(\d+)(?:\.(\d+))?(?:\.(\d+))?`));
+    if (v.empty) {
+      loggers.error("Unable to parse version: " ~ debVersion);
+      return 1;
+    }
+    string ver = to!string(to!ulong(v[1]))
+      ~ "." ~ to!string(to!ulong(v[2].length ? v[2] : "0"))
+      ~ "." ~ to!string(to!ulong(v[3].length ? v[3] : "0"))
+      ~ "+deb";
+ 
+    string[string] deps;
+    foreach (group; fields.get("depends", "").split(",")) {
+      auto m = group.findSplit("|")[0].strip
+        .matchFirst(regex(`^[a-z0-9][a-z0-9+.-]*`));
+      if (!m.empty) deps[m.hit] = ">=0.0.0";
+    }
+ 
+    JSONValue[] authors;
+    auto maintainer = fields.get("maintainer", "")
+      .matchFirst(regex(`^(.*?)\s*<([^>]*)>`));
+    if (!maintainer.empty) {
+      authors ~= JSONValue(["name": maintainer[1], "email": maintainer[2]]);
+    }
+ 
+    auto description = fields.get("description", "").splitLines;
+    auto manifest = JSONValue([
+      "package": JSONValue(name),
+      "version": JSONValue(ver),
+      "license": JSONValue("unknown"),
+      "description": JSONValue(description.length ? description[0] : ""),
+      "notes": JSONValue([
+        "Converted from a .deb package",
+        "Original Debian version: " ~ debVersion
+      ]),
+      "execute": JSONValue(string[].init),
+      "authors": JSONValue(authors),
+      "dependencies": JSONValue(deps)
+    ]);
+ 
+    string pkgDir = buildPath(work, "package");
+    mkdirRecurse(pkgDir);
+    auto extract = execute(["tar", "-xf", buildPath(work, dataTar), "-C", pkgDir]);
+    if (extract.status != 0) {
+      loggers.error("tar failed: " ~ extract.output.strip);
+      return 1;
+    }
+ 
+    string list;
+    foreach (entry; dirEntries(pkgDir, SpanMode.depth, false)) {
+      if (entry.isSymlink || !entry.isDir) {
+        string rel = relativePath(entry.name, work);
+        if (rel == "package/car.json") {
+          loggers.error("Package already contains /car.json");
+          return 1;
+        }
+        list ~= rel ~ "\0";
+      }
+    }
+    write(buildPath(pkgDir, "car.json"), manifest.toPrettyString());
+    list ~= "package/car.json\0";
+ 
+    string listFile = buildPath(work, "files.list");
+    write(listFile, list);
+ 
+    string outFile = outDir ~ "/" ~ deb.baseName.stripExtension ~ ".car.tar.zst";
+ 
+    string partial = outFile ~ ".partial";
+    scope(exit) if (exists(partial)) collectException(remove(partial));
+    auto pack = execute(["tar", "-I", "zstd -T0", "-cf", partial, "-C", work,
+      "--null", "--no-recursion", "-T", listFile]);
+    if (pack.status != 0) {
+      loggers.error("tar failed: " ~ pack.output.strip);
+      return 1;
+    }
+    rename(partial, outFile);
+ 
+    loggers.ok("Created " ~ outFile);
+    return 0;
+  } catch (Exception e) {
+    loggers.error("Failed to convert " ~ dotDebFile ~ ": " ~ e.msg);
+    return 1;
+  }
 }
