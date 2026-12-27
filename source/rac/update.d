@@ -53,7 +53,12 @@ int updateSystem(
   }
 
   foreach (pkg; toUpdate) {
-    pkg.installRemotePackage(loggers, db, cacheDir, root, true);
+    int res = pkg.installRemotePackage(loggers, db, cacheDir, root, true);
+    if (res == 10) {
+      return 1;
+    } else if (res == 1) {
+      loggers.error("Skipping failed package");
+    }
   }
 
   return 0;
