@@ -25,6 +25,7 @@ bool addPackageRecord(Database db, PackageInfo from) {
       from.packageVersionString.length ? from.packageVersionString : "invalid"
     );
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
   }
 
@@ -36,6 +37,7 @@ bool addPackageRecord(Database db, PackageInfo from) {
       );
     }
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
   }
 
