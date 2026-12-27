@@ -2,6 +2,7 @@ module rac.database;
 import rac.formats;
 import d2sqlite3;
 import rac.repo;
+import rac;
 
 /// Functions to use with a database from a Rac class.
 
@@ -15,7 +16,7 @@ import rac.repo;
  * Returns:
  *   true on success, false on failure (SqliteException is caught)
  */
-bool addPackageRecord(Database db, PackageInfo from) {
+bool addPackageRecord(Database db, PackageInfo from, LogFunctions loggers) {
   db.execute("BEGIN TRANSACTION;");
 
   try {
@@ -42,6 +43,14 @@ bool addPackageRecord(Database db, PackageInfo from) {
   }
 
   db.run("COMMIT;");
+
+  if (!from.isValid) {
+    loggers.error("You have installed an invalid package. We failed to prevent installation.");
+    loggers.error("To roll this back, you can run 'car delete' on the package.");
+
+    return false;
+  }
+
   return true;
 }
 
