@@ -14,6 +14,6 @@
     "Package source in redroselinux/car - example/"
   ],
   "dependencies": {
-    "hello": "~2.0.0"
+    "hello": "*"
   }
 }

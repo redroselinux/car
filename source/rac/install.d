@@ -232,7 +232,7 @@ int installPackageFromFile(
     } else if (dep.resolutionStatus == DependencyResolution.InstalledWrongVersion) {
       loggers.error(
         dep.packageName ~ " is installed, but does not satisfy " ~
-        dep.versionRange.toString());
+        dep.versionRangeString);
       return 1;
     }
   }

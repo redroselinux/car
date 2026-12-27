@@ -99,22 +99,36 @@ class PackageInfo {
 
     // Optional fields
     try {
-      // FIXME: if one field is missing the others are not checked
       this.packageLicense = manifest["license"].get!string;
+    } catch (Exception) { /* no need to show error */ }
+
+    try {
       this.packageDescription = manifest["description"].get!string;
+    } catch (Exception) { /* no need to show error */ }
+
+    try {
       this.packageNotes = manifest["notes"].array.map!(v => v.str).array;
+    } catch (Exception) { /* no need to show error */ }
+
+    try {
       this.commands = manifest["execute"].array.map!(v => v.str).array;
+    } catch (Exception) { /* no need to show error */ }
+
+    try {
       this.packageAuthors = manifest["authors"].array.map!(
         author => tuple(
           author["name"].str,
           author["email"].str
         )
       ).assocArray;
+    } catch (Exception) { /* no need to show error */ }
+
+    try {
       this.deps = [];
       foreach (entry; manifest["dependencies"].object.byKeyValue) {
         this.deps ~= Dependency(entry.key, entry.value.str, db);
       }
-    } catch (JSONException) { /* no need to show error */ }
+    } catch (Exception) { /* no need to show error */ }
 
     // Generated fields
     this.installedFiles = files;
@@ -156,6 +170,9 @@ struct Dependency {
   /// Version range for the dependency
   public SemVerRange versionRange;
 
+  /// Original version range text, retained for diagnostics.
+  public string versionRangeString;
+
   /**
    * Check if the package satisfies the version range.
    *
@@ -169,6 +186,7 @@ struct Dependency {
    */
   public this(string packageName, string versionRange, Database db) {
     this.packageName = packageName;
+    this.versionRangeString = versionRange;
     this.versionRange = SemVerRange(versionRange);
 
     string ver = db.getPackageVersion(packageName);
