@@ -266,7 +266,7 @@ int installPackageFromFile(
  *
  * Returns: success bool
  */
-bool cachePackage(
+int cachePackage(
   string name,
   LogFunctions loggers,
   Database db,
@@ -301,7 +301,7 @@ bool cachePackage(
   // FIXME: maybe add the same to actuall insallation??
   if (!checksumCorrect(filePath, pkg.checksum)) {
     loggers.error("The checksum from the packagelist does not match.");
-    return false;
+    return 10;
   }
 
   return true;
@@ -353,7 +353,8 @@ int installRemotePackage(
   string ver = pkg.ver;
 
   if (!isCached(pkg.pkg, ver, cacheDir, root)) {
-    if (!cachePackage(name, loggers, db, cacheDir, root)) return 1;
+    int res = cachePackage(name, loggers, db, cacheDir, root);
+    if (res != true) return res;
   }
 
   string file = rootedPath(root, cacheDir) ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
