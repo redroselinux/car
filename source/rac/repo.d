@@ -118,7 +118,11 @@ void generatePackageList(string directory, string output, string urlPrefix, LogF
     if (file.name.endsWith(".car.tar.zst")) {
       loggers.verbose("extracting " ~ file.name ~ " to /tmp/pkg");
 
-      if (!exists("/tmp/pkg")) mkdir("/tmp/pkg");
+      if (exists("/tmp/pkg")) rmdirRecurse("/tmp/pkg");
+      mkdir("/tmp/pkg");
+      scope (exit) {
+        if (exists("/tmp/pkg")) rmdirRecurse("/tmp/pkg");
+      }
 
       auto extract_proc = execute([
         "tar", "-I", "zstd", "-xf", file.name, "-C", "/tmp/pkg",
