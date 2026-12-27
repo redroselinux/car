@@ -1,6 +1,6 @@
 module rac.repo;
 import std.file : getcwd, chdir, write, dirEntries, SpanMode, copy, rmdirRecurse, exists, mkdir, readText;
-import std.string : endsWith, startsWith, splitLines, replace, split;
+import std.string : endsWith, startsWith, splitLines, replace, split, strip;
 import std.stdio : writeln, readln;
 import core.stdc.stdlib : exit;
 import std.process : execute;
@@ -81,7 +81,8 @@ string[] pickRepositories(Database db, bool interactive, string url, LogFunction
     do {
       try {
         string answer = loggers.ask("Choose options separated by spaces [" ~ def ~ "]");
-        string[] h = answer == "\n" || answer.length == 0 ? def.split(" ") : answer.split(" ");
+        string trimmedAnswer = answer.strip();
+        string[] h = trimmedAnswer.length == 0 ? def.split(" ") : trimmedAnswer.split();
         foreach (stringIndex; h) {
           int index = to!int(stringIndex);
           if (index < 0 || index >= options.length) continue;

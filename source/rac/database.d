@@ -138,11 +138,13 @@ string[] packageFilesList(Database db, string name) {
  * Returns: 
  *   success bool
  */
-bool writeRepos(Database db, string[] urls) {
+bool writeRepos(Database db, string[] urls, LogFunctions loggers) {
   db.run("BEGIN TRANSACTION;");
   try {
+    db.execute("DELETE FROM repos;");
     foreach (r; urls) db.execute("INSERT INTO repos (url) VALUES (?)", r);
-  } catch (SqliteException) {
+  } catch (SqliteException e) {
+    loggers.error("Failed to write repos: " ~ e.msg);
     db.run("ROLLBACK;");
     return false;
   }
