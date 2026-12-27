@@ -207,7 +207,10 @@ int installPackageFromFile(
     }
   }
 
-  pkg.writeRecords();
+  if (!pkg.writeRecords()) {
+    loggers.error("Failed to install package");
+    return 1;
+  }
 
   if (update && expectedPackageName != "" && expectedPackageVersion != "") {
     db.execute(

@@ -61,6 +61,9 @@ class PackageInfo {
   /// Optional package field: Command execution
   public string[] commands;
 
+  /// Package is valid.
+  public bool isValid = true;
+
   /**
    * Constructor for PackageInfo.
    *
@@ -91,6 +94,7 @@ class PackageInfo {
     } catch (JSONException e) {
       loggers.error("Incomplete or incorrect Car manifest in " ~ packageFileName ~ ".");
       loggers.verbose("Found while parsing required fields; " ~ e.msg);
+      isValid = false;
     }
 
     // Optional fields
@@ -122,8 +126,8 @@ class PackageInfo {
    * Using functions in rac.database, write all the package
    * fields to the Car database.
    */
-  public void writeRecords() {
-    db.addPackageRecord(this);
+  public bool writeRecords() {
+    return db.addPackageRecord(this, loggers);
   }
 }
 
