@@ -58,12 +58,17 @@ bool addPackageRecord(Database db, PackageInfo from) {
  *   success bool
  */
 bool deletePackageRecord(Database db, string name) {
+  db.execute("BEGIN TRANSACTION;");
+
   try {
     db.execute("DELETE FROM installed_packages WHERE name = (?)", name);
     db.execute("DELETE FROM installed_files WHERE package = (?)", name);
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
   }
+
+  db.execute("COMMIT;");
 
   return true;
 }
@@ -129,6 +134,7 @@ bool writeRepos(Database db, string[] urls) {
   try {
     foreach (r; urls) db.execute("INSERT INTO repos (url) VALUES (?)", r);
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
   }
   db.run("COMMIT;");
@@ -169,6 +175,7 @@ bool writePackageToList(Database db, RepoNode pkg) {
       ) VALUES (?, ?, ?, ?, ?, ?);
     `, pkg.pkg, pkg.url, pkg.ver, pkg.description, pkg.license, pkg.checksum);
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
   }
   db.run("COMMIT;");
@@ -183,11 +190,15 @@ bool writePackageToList(Database db, RepoNode pkg) {
  *   table = table to delete
  */
 bool deleteTable(Database db, string table) {
+  db.run("BEGIN TRANSACTION;");
   try {
     db.execute("DELETE FROM " ~ table ~ ";");
   } catch (SqliteException) {
+    db.run("ROLLBACK;");
     return false;
-  } return true;
+  }
+  db.run("COMMIT;");
+  return true;
 }
 
 /** 
