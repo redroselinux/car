@@ -152,7 +152,7 @@ class Rac {
     if (!db.writeRepos(
       pickRepositories(
         db, interactive, url, loggers
-      )
+      ), loggers
     )) {
       result.code = 1;
     }
