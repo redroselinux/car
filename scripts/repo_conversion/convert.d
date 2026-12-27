@@ -58,5 +58,5 @@ void main(string[] args) {
   std.file.write("work/car.json", manifestConversion(m, name).toPrettyString());
 
   auto pp = execute(["tar", "-I", "zstd", "-cf", to, "work"]);
-  assert(p.status == 0, "tar ran succesfully");
+  assert(pp.status == 0, "tar ran succesfully");
 }
