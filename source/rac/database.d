@@ -16,6 +16,8 @@ import rac.repo;
  *   true on success, false on failure (SqliteException is caught)
  */
 bool addPackageRecord(Database db, PackageInfo from) {
+  db.execute("BEGIN TRANSACTION;");
+
   try {
     db.execute(
       "INSERT INTO installed_packages (name, hold, version) VALUES (?, ?, ?)",
@@ -27,18 +29,17 @@ bool addPackageRecord(Database db, PackageInfo from) {
   }
 
   try {
-    db.run("BEGIN TRANSACTION;");
     foreach (file; from.installedFiles) {
       db.execute(
         "INSERT INTO installed_files (path, package) VALUES (?, ?)",
         file, from.packageName
       );
     }
-    db.run("COMMIT;");
   } catch (SqliteException) {
     return false;
   }
 
+  db.run("COMMIT;");
   return true;
 }
 
