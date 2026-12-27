@@ -72,8 +72,10 @@ class Rac {
     loggers = LogFunctions(verbose, error, info, warn, done, ok, ask);
 
     this.root = root;
-    this.configDir = configDir;
-    this.cacheDir = cacheDir;
+    this.configDirRelative = configDir;
+    this.cacheDirRelative = cacheDir;
+    this.configDir = root ~ configDirRelative;
+    this.cacheDir = root ~ cacheDirRelative;
 
     initRac();
     initDatabase();
@@ -96,8 +98,14 @@ class Rac {
   /// Config directory based on root, usually /etc/car
   private string configDir;
 
+  /// Root-independent config directory path.
+  private string configDirRelative;
+
   /// Cache directory based on root, usually /var/cache/car
   private string cacheDir;
+
+  /// Root-independent cache directory path.
+  private string cacheDirRelative;
 
   /// Use interactive elements.
   private bool interactive;
@@ -111,8 +119,8 @@ class Rac {
    */
   public void updateRootDir(string root) {
     this.root = root;
-    this.configDir = root ~ configDir;
-    this.cacheDir = root ~ cacheDir;
+    this.configDir = root ~ configDirRelative;
+    this.cacheDir = root ~ cacheDirRelative;
 
     initRac();
     initDatabase();
