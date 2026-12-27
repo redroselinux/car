@@ -20,6 +20,14 @@ import d2sqlite3;
 import std.json;
 import rac;
 
+private string rootedPath(string root, string path) {
+  while (path.length > 0 && path[0] == '/') path = path[1 .. $];
+  while (root.length > 1 && root[$ - 1] == '/') root = root[0 .. $ - 1];
+  if (root == "") return "/" ~ path;
+  if (root == "/") return "/" ~ path;
+  return root ~ "/" ~ path;
+}
+
 /// This module contains functions related to installing packages.
 
 /// Get the content from the current file. I got no idea what am i doing
@@ -139,7 +147,7 @@ int installPackageFromFile(
       files ~= name;
     }
 
-    archive_entry_set_pathname(e, (root ~ name).toStringz);
+    archive_entry_set_pathname(e, rootedPath(root, name).toStringz);
 
     auto hard = archive_entry_hardlink(e);
     if (hard !is null) {
@@ -150,7 +158,7 @@ int installPackageFromFile(
         return 1;
       }
       target = target[targetSeparator + 1 .. $];
-      archive_entry_set_hardlink(e, (root ~ target).toStringz);
+      archive_entry_set_hardlink(e, rootedPath(root, target).toStringz);
     }
 
     if (archive_write_header(disk, e) != ARCHIVE_OK) {
@@ -199,7 +207,7 @@ int installPackageFromFile(
 
     foreach (file; oldFiles) {
       if (!files.canFind(file)) {
-        auto fullPath = root ~ (file.length > 0 && file[0] == '/' ? file : "/" ~ file);
+        auto fullPath = rootedPath(root, file);
         if (exists(fullPath) && !fullPath.isDir()) {
           remove(fullPath);
         }
@@ -284,7 +292,7 @@ bool cachePackage(
 
   // packages are stored in this way:
   // {cache dir}/{package name}/{package version}.car.tar.zst
-  string fileDir = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg;
+  string fileDir = rootedPath(root, cacheDir) ~ "/" ~ pkg.pkg;
   mkdirRecurse(fileDir);
   string filePath = fileDir ~ "/" ~ pkg.ver ~ ".car.tar.zst";
 
@@ -314,7 +322,7 @@ bool isCached(
   string cacheDir,
   string root = "/"
 ) {
-  return exists(root ~ "/" ~ cacheDir ~ "/" ~ pkg ~ "/" ~ ver ~ ".car.tar.zst");
+  return exists(rootedPath(root, cacheDir) ~ "/" ~ pkg ~ "/" ~ ver ~ ".car.tar.zst");
 }
 
 /** 
@@ -348,7 +356,7 @@ int installRemotePackage(
     if (!cachePackage(name, loggers, db, cacheDir, root)) return 1;
   }
 
-  string file = root ~ "/" ~ cacheDir ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
+  string file = rootedPath(root, cacheDir) ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
   int result = installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
   if (result != 0 && exists(file)) {
     loggers.warn("Cached package " ~ name ~ " failed validation; retrying download");
@@ -384,7 +392,7 @@ int deleteInstalledPackage(
   auto files = db.packageFilesList(name);
   db.deletePackageRecord(name);
   foreach (file; files) {
-    file = root ~ (file.length > 0 && file[0] == '/' ? file : "/" ~ file);
+    file = rootedPath(root, file);
     try {
       if (!file.isDir()) file.remove();
     } catch (Exception e) {
@@ -428,7 +436,7 @@ int convertFromDpkg(
       return 1;
     }
  
-    string outDir = absolutePath(root ~ "/" ~ cacheDir);
+    string outDir = absolutePath(rootedPath(root, cacheDir));
     string work = outDir ~ "/convert-deb.tmp";
     if (exists(work)) rmdirRecurse(work);
     mkdirRecurse(work);

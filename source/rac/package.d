@@ -211,24 +211,24 @@ class Rac {
 
     foreach (pkg, type; packages) {
       if (type == PackageInstallType.Local) {
-        if (installPackageFromFile(pkg, loggers, db, root) != 0) {
+        if (installPackageFromFile(pkg, loggers, db, root, false, "", cacheDirRelative) != 0) {
           loggers.error("Failed to install " ~ pkg);
           result.code = 1;
         }
       } else if (type == PackageInstallType.Remote) {
-        if (installRemotePackage(pkg, loggers, db, cacheDir, root)) {
+        if (installRemotePackage(pkg, loggers, db, cacheDirRelative, root)) {
           loggers.error("Failed to install " ~ pkg);
           result.code = 1;
         }
       } else if (type == PackageInstallType.ConvertLocal) {
-        if (convertFromDpkg(pkg, loggers, cacheDir) != 0) {
+        if (convertFromDpkg(pkg, loggers, root, cacheDirRelative) != 0) {
           loggers.error("Failed to convert " ~ pkg);
           result.code = 1;
           continue;
         }
 
         string converted = buildPath(cacheDir, pkg.baseName.stripExtension ~ ".car.tar.zst");
-        if (installPackageFromFile(converted, loggers, db, root) != 0) {
+        if (installPackageFromFile(converted, loggers, db, root, false, "", cacheDirRelative) != 0) {
           loggers.error("Failed to install converted package " ~ pkg);
           result.code = 1;
         }
@@ -273,7 +273,7 @@ class Rac {
   // Update the system.
   public RacResult updateSys() {
     RacResult result;
-    result.code = updateSystem(db, loggers, root, cacheDir, interactive);
+    result.code = updateSystem(db, loggers, root, cacheDirRelative, interactive);
 
     return result;
   }
