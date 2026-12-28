@@ -14,7 +14,8 @@ struct Operation {
 
 enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
-  Delete, InitRepos, Listup, UpdateSys, InstallAppImage
+  Delete, InitRepos, Listup, UpdateSys, InstallAppImage,
+  ListRepos
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -100,6 +101,12 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       
       int result = rac.updateSys().code;
       if (result != 0) allops_result = result;
+    } else if (op.type == OperationType.ListRepos) {
+      auto repos = rac.db.getRepos();
+
+      foreach (repo; repos) {
+        log.info(repo);
+      }
     }
   }
 

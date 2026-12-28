@@ -127,7 +127,7 @@ class Rac {
   }
 
   /// d2sqlite3 database for install records
-  private Database db;
+  public Database db;
 
   /**
    * Initializes/creates all files/directories required for

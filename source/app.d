@@ -4,14 +4,12 @@ import rac.repo;
 import rac;
 import log;
 
-// TODO: repo list command
-
 bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
     arg == "--never-interact" || arg == "update" || 
-    arg == "--debian" || arg == "--appimage"
+    arg == "--debian" || arg == "--appimage" || arg == "list"
   );
 }
 
@@ -131,19 +129,27 @@ int main(string[] args) {
 
         ops ~= op;
         continue;
+      } else if (accessArgsMember(i) == "listup") {
+        i++;
+
+        Operation op;
+        op.type = OperationType.Listup;
+
+        ops ~= op;
+        continue;
+      } else if (accessArgsMember(i) == "list") {
+        i++;
+
+        Operation op;
+        op.type = OperationType.ListRepos;
+
+        ops ~= op;
+        continue;
       } else {
         log.error("Invalid arguments");
         return 2;
       }
 
-      continue;
-    }
-
-    if (arg == "listup") {
-      Operation op;
-      op.type = OperationType.Listup;
-
-      ops ~= op;
       continue;
     }
 
