@@ -15,3 +15,5 @@ car-test-*
 *.o
 *.obj
 *.lst
+
+CAR_GENERATED_DOCS.md

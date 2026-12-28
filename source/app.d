@@ -1,5 +1,6 @@
+debug import std.file : write;
+import std.stdio : writeln;
 import operations;
-import std.stdio;
 import rac.repo;
 import rac;
 import log;
@@ -14,6 +15,8 @@ bool isCommand(string arg) {
 }
 
 int main(string[] args) {
+  debug log.warn("This is a development build. Report this at info@redroselinux.org.");
+
   if (args.length == 1) {
     log.error("Not enough args provided.");
     return 2;
@@ -23,30 +26,108 @@ int main(string[] args) {
     log.info("Car 4.0");
     log.info("Authors");
     log.verbose("mostypc123 <mostypc123@redroselinux.org>\n");
+
+    // This part is not only used for the --help command but also it is used for
+    // generating markdown user documentation.
+
+    debug string markdownDocs;
+    debug markdownDocs ~= (
+      "# `car`\n\n" ~
+
+      "Car is the package manager for Redrose Linux. It has been rewritten multiple times " ~
+      "and is written in D (historically Nim, C and Python :sob:). It has its own package " ~
+      "format `.car.tar.zst` (historically `.tar.zst` and `install_script` :sob:). It can " ~
+      "install other package types, too: `.pkg.tar.zst` (Arch Linux), `.deb` (Debian) and " ~
+      "AppImage. It is made to be quick. For storing settings and records it uses SQLite3 " ~
+      "instead of the old approach (making a new file for everything). The newly released " ~
+      "4.0 version can also be used as a Dlang library.\n\n" ~
+
+      "## Argument stacking\n\n" ~
+      
+      "Car's argument parser lets you stack commands. This can increase speed when you have " ~
+      "a lot of operations to run, because the init process of Car's database usually takes " ~
+      "about 1-2 milliseconds. \n\nThis is an example of argument stacking: \n\n" ~
+
+      "```bash\n" ~
+      "car repo listup delete hello repo package info example install example\n" ~
+      "```\n\n"
+    );
     
-    void command(string name, string description, string subname = "") {
-      log.info("car" ~ (subname.length == 0 ? "" : " " ~ subname) ~ " \033[1m" ~ name ~ "\033[0m");
+    void command(
+      string name, string description, 
+      string long_desc = "", string subname = "", 
+      string usage = ""
+    ) {
+      string subname_ = (subname.length == 0 ? "" : " " ~ subname);
+
+      log.info("car" ~ subname_ ~ " \033[1m" ~ name ~ "\033[0m " ~ usage);
       log.verbose(description);
+
+      string full = (subname.length ? subname ~ " " : "") ~ name;
+
+      debug markdownDocs ~= (
+        "## `" ~ full ~ "`\n\n" ~
+        (usage.length == 0 ? "" : "```bash\ncar " ~ full ~ " " ~ usage ~ "\n```\n\n") ~
+        description ~ "\n\n" ~
+        (long_desc.length ? long_desc ~ "\n\n" : "")
+      );
     }
 
-    command("--help", "Show this help message");
+    command("--help", "Show a help message.", "This help message is also used to generate these docs!");
 
-    command("pick", "Pick from Car repositories for initialization", "repo");
-    command("add", "Add a repository by URL", "repo");
-    command("delete", "Delete a repository by URL", "repo");
-    command("listup", "Update the package list", "repo");
-    command("list", "List all installed repos", "repo");
-    command("generate", "Generate a repository from a directory of packages", "repo");
-    command("info", "Show detailed information of a remote package", "repo package");
-    command("search", "Search for a remote package", "repo package");
+    command(
+      "pick", "Pick from Car repositories for initialization.", (
+        "Car comes without any repositories set up for you. In this state, you can" ~
+        "only install local packages. This command shows some repos you can select " ~
+        "for remote packages."
+      ), "repo")
+    ;
+    command("add", "Add a repository by URL.", "", "repo", "<url>");
+    command("delete", "Remove a repository by URL.", "", "repo", "<url>");
+    command(
+      "listup", "Update the package list.", (
+        "Many people confuse `update` and `listup`. In Redrose words, updating is what " ~
+        "Debian calls upgrading. `listup` is the equivalent of `update` in `apt` wording. \n\n" ~
+        "While `update` does call `listup`, `repo add` and `delete` don't, and you will " ~
+        "have to run this manually. If you regularly run `update`, you don't have to " ~
+        "run `listup` regularly and vice versa (that is not very ideal, though)."
+      ), "repo"
+    );
+    command("list", "List all installed repos.", "", "repo");
+    command(
+      "generate", "Generate a repository from a directory of packages.", (
+        "In Car 3.x this used to be the job of `car-repo-init`, however nowadays it " ~ 
+        "is done using just Car itself."
+      ), "repo", "<dir> <out> <url prefix>"
+    );
+    command("info", "Show detailed information of a remote package.", "repo package", "", "<package>");
+    command("search", "Search for a remote package.", "repo package", "", "<package>");
 
-    command("install", "Install a remote package");
-    command("--local", "Install a local package (.car.tar.zst or .pkg.tar.zst)", "install");
-    command("--debian", "Install a local Debian package (.deb) - not guaranteed to work", "install");
-    command("--appimage", "Install an AppImage - not guaranteed to work", "install");
+    command(
+      "install", "Install a remote package", (
+        "<small>(see also `repo listup` and `repo pick`/`add`)</small>\n\n" ~
+        "Unlike Car 3.0, you HAVE to use `--local` for local packages!!"
+      ), "", "<package> <package2> ..."
+    );
+    command(
+      "--local", "Install a local package (.car.tar.zst or .pkg.tar.zst)", "",
+      "install", "<package> <package2> ..."
+    );
+    command(
+      "--debian", "Install a local Debian package (.deb) - not guaranteed to work", "",
+      "install", "<package> <package2> ..."
+    );
+    command("--appimage", "Install an AppImage - not guaranteed to work", "", "install");
     command("delete", "Delete an installed package by name");
 
-    command("update", "Update the whole system");
+    command(
+      "update", "Update the whole system", (
+        "As mentioned in `listup`, `update` does not only update the package list, but the " ~ 
+        "whole system (of course including the package list). `listup` is for only the pkglist."
+      )
+    );
+
+    debug "CAR_GENERATED_DOCS.md".write(markdownDocs);
 
     return 0;
   }
