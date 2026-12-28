@@ -8,6 +8,8 @@ import std.json;
 import semver;
 import rac;
 import d2sqlite3;
+import std.regex : matchFirst, regex;
+import std.conv : to;
 
 /// Module for formats such as package information, repo list, etc
 
@@ -90,7 +92,19 @@ class PackageInfo {
       this.packageVersionString = manifest["version"].get!string;
       this.packageVersion = SemVer(this.packageVersionString);
 
-      assert(packageVersion.isValid, "Package version is not valid");
+      if (!packageVersion.isValid) {
+        loggers.warn("Trying to fix invalid version");
+
+        auto v = packageVersionString.matchFirst(
+          regex(`^(?:\d+:)?(\d+)(?:\.(\d+))?(?:\.(\d+))?`));
+
+        packageVersionString = v.empty ? "0.0.0+invalid" :
+          to!string(to!ulong(v[1])) ~ "." ~
+          to!string(to!ulong(v[2].length ? v[2] : "0")) ~ "." ~
+          to!string(to!ulong(v[3].length ? v[3] : "0"));
+
+        packageVersion = SemVer(packageVersionString);
+      }
     } catch (JSONException e) {
       loggers.error("Incomplete or incorrect Car manifest in " ~ packageFileName ~ ".");
       loggers.verbose("Found while parsing required fields; " ~ e.msg);

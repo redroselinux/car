@@ -25,7 +25,9 @@ bool addPackageRecord(Database db, PackageInfo from, LogFunctions loggers) {
       from.packageName, false,
       from.packageVersionString.length ? from.packageVersionString : "invalid"
     );
-  } catch (SqliteException) {
+  } catch (SqliteException e) {
+    loggers.error(e.msg);
+
     db.run("ROLLBACK;");
     return false;
   }
@@ -37,7 +39,9 @@ bool addPackageRecord(Database db, PackageInfo from, LogFunctions loggers) {
         file, from.packageName
       );
     }
-  } catch (SqliteException) {
+  } catch (SqliteException e) {
+    loggers.error(e.msg);
+
     db.run("ROLLBACK;");
     return false;
   }

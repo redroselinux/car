@@ -64,6 +64,45 @@ bool checksumCorrect(string file, string expectedChecksum) {
 }
 
 /**
+ * Convert a .PKGINFO into a car.json manifest.
+ * 
+ * Params:
+ *   pkgInfo = content of the .PKGINFO file
+ */
+JSONValue pkgInfoToCarJson(string pkgInfo) {
+  JSONValue json = parseJSON("{}");
+
+  // i feel super smart after writing this thingy myself
+  immutable string[string] vals = [
+    "pkgname": "package",
+    "pkgver": "version",
+    "license": "license"
+  ]; 
+
+  string[string] depend;
+  
+  foreach (line; pkgInfo.splitLines()) {
+    line = line.strip;
+    if (line == "" || line[0] == '#') continue;
+
+    auto parts = line.findSplit("=");
+    auto key = parts[0].strip;
+    auto value = parts[2].strip;
+
+    if (key == "depend") {
+      auto m = value.matchFirst(regex(`^[^<>=]+`));
+      if (!m.empty) depend[m.hit] = "*";
+    } else if (auto field = key in vals) {
+      json[*field] = value;
+    }
+  }
+
+  json["dependencies"] = depend;
+
+  return json;
+}
+
+/**
  * Install a package from a local file.
  *
  * Params:
@@ -107,6 +146,9 @@ int installPackageFromFile(
   string[] files;
   bool reinstall = false;
 
+  JSONValue manifestJson;
+  bool isArch;
+
   auto a = archive_read_new();
   if (a is null) {
     loggers.error("Unable to initialize archive reader");
@@ -140,15 +182,26 @@ int installPackageFromFile(
     }
     string name = pathname.fromStringz.idup;
 
-    auto separator = name.indexOf('/');
-    name = separator < 0 ? "" : name[separator + 1 .. $];
+    if (name == ".PKGINFO") isArch = true;
+
+    if (!isArch) {
+      auto separator = name.indexOf('/');
+      name = separator < 0 ? "" : name[separator + 1 .. $];
+    }
+
     if (name == "") {
       continue;
-    } else if (name == "car.json") {
+    } else if (name == "car.json" || name == ".PKGINFO") {
       foundManifest = true;
       if (!pumpEntry(a, (d) { manifest ~= cast(string) d.idup; return true; }, loggers)) return 1;
+      if (name == ".PKGINFO") {
+        loggers.warn("Installing an Arch Linux package");
+        manifestJson = pkgInfoToCarJson(manifest);
+      } else {
+        manifestJson = parseJSON(manifest);
+      }
       continue;
-    } else {
+    } else if (name[$ - 1] != '/') {
       files ~= name;
     }
 
@@ -198,7 +251,7 @@ int installPackageFromFile(
     return 1;
   }
 
-  pkg = new PackageInfo(parseJSON(manifest), files, db, loggers);
+  pkg = new PackageInfo(manifestJson, files, db, loggers);
 
   if (db.packageAlreadyInstalled(pkg.packageName) && !update) {
     loggers.warn(pkg.packageName ~ " was already installed");
