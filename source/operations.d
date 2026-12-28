@@ -15,7 +15,7 @@ struct Operation {
 enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
   Delete, InitRepos, Listup, UpdateSys, InstallAppImage,
-  ListRepos, SearchRepoPackages
+  ListRepos, SearchRepoPackages, RepoPackageInfo
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -116,8 +116,26 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
         log.done("\033[1m" ~ pkg ~ "\033[0m(" ~ pkgInfo.ver ~ ")");
         if (pkgInfo.description.length != 0) log.info(pkgInfo.description);
       }
+    } else if (op.type == OperationType.RepoPackageInfo) {
+      auto pkg = op.selections[0];
+      auto pkgInfo = rac.db.getPackage(pkg);
+
+      if (pkgInfo.pkg.length == 0) {
+        log.error(pkg ~ " is not available.");
+        allops_result = 1;
+        goto end;
+      }
+
+      log.done("\033[1m" ~ pkg ~ "\033[0m(" ~ pkgInfo.ver ~ ")");
+      if (pkgInfo.description.length != 0) log.info(pkgInfo.description);
+      if (pkgInfo.license.length != 0) log.info(pkgInfo.license);
+      if (pkgInfo.url.length != 0) log.info("\033[1mdownload\033[0m " ~ pkgInfo.url);
+      if (pkgInfo.checksum.length != 0) log.info("\033[1mSHA256\033[0m " ~ pkgInfo.checksum);
     }
   }
 
+  goto end;
+
+end:
   return allops_result;
 }

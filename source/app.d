@@ -158,6 +158,16 @@ int main(string[] args) {
 
           ops ~= op;
           continue;
+        } else if (accessArgsMember(i) == "info") {
+          i++;
+
+          Operation op;
+          op.type = OperationType.RepoPackageInfo;
+          op.selections = [accessArgsMember(i)];
+          i++;
+
+          ops ~= op;
+          continue;
         }
       } else {
         log.error("Invalid arguments");
