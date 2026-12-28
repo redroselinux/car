@@ -249,6 +249,26 @@ RepoNode getPackage(Database db, string pkg) {
 }
 
 /**
+ * Search repository packages by package name or description.
+ */
+string[] searchForPackages(Database db, string searchTerm) {
+  auto stmt = db.prepare(
+    "SELECT package FROM package_list " ~
+    "WHERE package LIKE ? OR description LIKE ? ORDER BY package"
+  );
+  auto pattern = "%" ~ searchTerm ~ "%";
+  stmt.bind(1, pattern);
+  stmt.bind(2, pattern);
+
+  string[] packages;
+  foreach (row; stmt.execute()) {
+    packages ~= row.peek!string(0);
+  }
+
+  return packages;
+}
+
+/**
  * Get all installed packages and their versions.
  */
 string[string] getInstalledPackages(Database db) {

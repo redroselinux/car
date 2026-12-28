@@ -3,7 +3,7 @@ import std.stdio;
 import rac.repo;
 import rac;
 import log;
-
+ 
 bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
@@ -145,6 +145,20 @@ int main(string[] args) {
 
         ops ~= op;
         continue;
+      } else if (accessArgsMember(i) == "package") {
+        i++;
+
+        if (accessArgsMember(i) == "search") {
+          i++;
+
+          Operation op;
+          op.type = OperationType.SearchRepoPackages;
+          op.selections = [accessArgsMember(i)];
+          i++;
+
+          ops ~= op;
+          continue;
+        }
       } else {
         log.error("Invalid arguments");
         return 2;

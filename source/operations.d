@@ -15,7 +15,7 @@ struct Operation {
 enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
   Delete, InitRepos, Listup, UpdateSys, InstallAppImage,
-  ListRepos
+  ListRepos, SearchRepoPackages
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -106,6 +106,15 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
 
       foreach (repo; repos) {
         log.info(repo);
+      }
+    } else if (op.type == OperationType.SearchRepoPackages) {
+      auto packages = rac.db.searchForPackages(op.selections[0]);
+
+      foreach (pkg; packages) {
+        auto pkgInfo = rac.db.getPackage(pkg);
+
+        log.done("\033[1m" ~ pkg ~ "\033[0m(" ~ pkgInfo.ver ~ ")");
+        if (pkgInfo.description.length != 0) log.info(pkgInfo.description);
       }
     }
   }
