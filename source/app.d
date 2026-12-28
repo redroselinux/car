@@ -8,7 +8,7 @@ bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
-    arg == "--never-interact" || arg == "update" || 
+    arg == "--never-interact" || arg == "update" || arg == "--help" || 
     arg == "--debian" || arg == "--appimage" || arg == "list"
   );
 }
@@ -17,6 +17,38 @@ int main(string[] args) {
   if (args.length == 1) {
     log.error("Not enough args provided.");
     return 2;
+  }
+
+  if (args[1] == "--help") {
+    log.info("Car 4.0");
+    log.info("Authors");
+    log.verbose("mostypc123 <mostypc123@redroselinux.org>\n");
+    
+    void command(string name, string description, string subname = "") {
+      log.info("car" ~ (subname.length == 0 ? "" : " " ~ subname) ~ " \033[1m" ~ name ~ "\033[0m");
+      log.verbose(description);
+    }
+
+    command("--help", "Show this help message");
+
+    command("pick", "Pick from Car repositories for initialization", "repo");
+    command("add", "Add a repository by URL", "repo");
+    command("delete", "Delete a repository by URL", "repo");
+    command("listup", "Update the package list", "repo");
+    command("list", "List all installed repos", "repo");
+    command("generate", "Generate a repository from a directory of packages", "repo");
+    command("info", "Show detailed information of a remote package", "repo package");
+    command("search", "Search for a remote package", "repo package");
+
+    command("install", "Install a remote package");
+    command("--local", "Install a local package (.car.tar.zst or .pkg.tar.zst)", "install");
+    command("--debian", "Install a local Debian package (.deb) - not guaranteed to work", "install");
+    command("--appimage", "Install an AppImage - not guaranteed to work", "install");
+    command("delete", "Delete an installed package by name");
+
+    command("update", "Update the whole system");
+
+    return 0;
   }
 
   /** 
