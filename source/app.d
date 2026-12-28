@@ -106,18 +106,19 @@ int main(string[] args) {
 
     if (arg == "repo") {
       if (accessArgsMember(i) == "generate") {
+        auto lfuncs = LogFunctions(
+          &log.verbose, &log.error,
+          &log.info, &log.warn,
+          &log.done, &log.ok, &log.ask
+        );
+
         i++;
 
         generatePackageList(
           accessArgsMember(i++),
           accessArgsMember(i++),
           accessArgsMember(i++),
-
-          LogFunctions(
-            &log.verbose, &log.error,
-            &log.info, &log.warn,
-            &log.done, &log.ok, &log.ask
-          )
+          lfuncs
         );
       } else if (accessArgsMember(i) == "pick") {
         i++;

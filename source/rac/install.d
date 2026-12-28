@@ -36,7 +36,7 @@ private string rootedPath(string root, string path) {
 /// This module contains functions related to installing packages.
 
 /// Get the content from the current file. I got no idea what am i doing
-bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, LogFunctions loggers) {
+bool pumpEntry(archive* a, scope bool delegate(ubyte[]) sink, ref LogFunctions loggers) {
   ubyte[4096] buf;
   while (true) {
     auto n = archive_read_data(a, buf.ptr, buf.length);
@@ -130,7 +130,7 @@ JSONValue pkgInfoToCarJson(string pkgInfo) {
  */
 int installPackageFromFile(
   string path,
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   Database db,
   string root = "/",
   bool update = false,
@@ -326,7 +326,7 @@ int installPackageFromFile(
  */
 int cachePackage(
   string name,
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   Database db,
   string cacheDir,
   string root = "/"
@@ -396,7 +396,7 @@ bool isCached(
  */
 int installRemotePackage(
   string name,
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   Database db,
   string cacheDir = "/var/cache/car",
   string root = "/",
@@ -437,7 +437,7 @@ int installRemotePackage(
  */
 int deleteInstalledPackage(
   string name,
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   Database db,
   string root = "/",
 ) {
@@ -484,7 +484,7 @@ int deleteInstalledPackage(
  */
 int convertFromDpkg(
   string dotDebFile, 
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   string root = "/", 
   string cacheDir = "/var/cache/car"
 ) {
@@ -643,7 +643,7 @@ int convertFromDpkg(
 
 int installAppImage(
   string dotAppImageFile, 
-  LogFunctions loggers,
+  ref LogFunctions loggers,
   string root = "/",
   Database db
 ) {

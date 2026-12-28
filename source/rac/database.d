@@ -16,7 +16,7 @@ import rac;
  * Returns:
  *   true on success, false on failure (SqliteException is caught)
  */
-bool addPackageRecord(Database db, PackageInfo from, LogFunctions loggers) {
+bool addPackageRecord(Database db, PackageInfo from, ref LogFunctions loggers) {
   db.execute("BEGIN TRANSACTION;");
 
   try {
@@ -142,7 +142,7 @@ string[] packageFilesList(Database db, string name) {
  * Returns: 
  *   success bool
  */
-bool writeRepos(Database db, string[] urls, LogFunctions loggers) {
+bool writeRepos(Database db, string[] urls, ref LogFunctions loggers) {
   db.run("BEGIN TRANSACTION;");
   try {
     db.execute("DELETE FROM repos;");

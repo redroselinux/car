@@ -83,7 +83,7 @@ class PackageInfo {
    * auto pkg = new PackageInfo(parseJSON(getFile("/car.json")), allFiles());
    * ---
    */
-  public this(JSONValue manifest, string[] files, Database db, LogFunctions loggers) {
+  public this(JSONValue manifest, string[] files, Database db, ref LogFunctions loggers) {
     this.loggers = loggers;
 
     // Required fields

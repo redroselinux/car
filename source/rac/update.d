@@ -21,7 +21,7 @@ import rac;
  */
 int updateSystem(
   Database db, 
-  LogFunctions loggers, 
+  ref LogFunctions loggers, 
   string root = "/", 
   string cacheDir = "/var/cache/car",
   bool interactive = true

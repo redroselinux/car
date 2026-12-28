@@ -48,7 +48,7 @@ struct RepoPickerNode {
  *   url = repos.json link
  *   loggers = log funcs as always
  */
-string[] pickRepositories(Database db, bool interactive, string url, LogFunctions loggers) {
+string[] pickRepositories(Database db, bool interactive, string url, ref LogFunctions loggers) {
   auto repos = parseJSON(get(url));
 
   string[] selectedAdd;
@@ -109,7 +109,7 @@ string[] pickRepositories(Database db, bool interactive, string url, LogFunction
  *   Originally from https://github.com/redroselinux/car-repo-init.
  *   Edited to suit Car 4.x and the current code style.
  */
-void generatePackageList(string directory, string output, string urlPrefix, LogFunctions loggers) {
+void generatePackageList(string directory, string output, string urlPrefix, ref LogFunctions loggers) {
   auto odir = getcwd(); chdir(directory);
 
   auto generated = parseJSON("[]");
@@ -191,7 +191,7 @@ void generatePackageList(string directory, string output, string urlPrefix, LogF
  * History:
  *   I wrote this while eating terrible food (made by me).
  */
-RepoNode[] getPackagesFromPackagelist(JSONValue list, LogFunctions loggers) {
+RepoNode[] getPackagesFromPackagelist(JSONValue list, ref LogFunctions loggers) {
   RepoNode[] result;
 
   foreach (pkg; list.array) {
@@ -234,7 +234,7 @@ RepoNode[] getPackagesFromPackagelist(JSONValue list, LogFunctions loggers) {
  *   repos = repos to fetch from
  *   db = car installs database
  */
-bool listup(string[] repos, Database db, LogFunctions loggers) {
+bool listup(string[] repos, Database db, ref LogFunctions loggers) {
   RepoNode[] packages;
 
   foreach (url; repos) {
