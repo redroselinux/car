@@ -138,20 +138,43 @@ string[] packageFilesList(Database db, string name) {
  * Params:
  *   db = car intalls database
  *   urls = repos to write
+ *   loggers = car log funcs
+ *   removeOld = remove all already written repos
  *
  * Returns: 
  *   success bool
  */
-bool writeRepos(Database db, string[] urls, ref LogFunctions loggers) {
+bool writeRepos(Database db, string[] urls, ref LogFunctions loggers, bool removeOld) {
   db.run("BEGIN TRANSACTION;");
   try {
-    db.execute("DELETE FROM repos;");
+    if (removeOld) db.execute("DELETE FROM repos;");
     foreach (r; urls) db.execute("INSERT INTO repos (url) VALUES (?)", r);
   } catch (SqliteException e) {
     loggers.error("Failed to write repos: " ~ e.msg);
     db.run("ROLLBACK;");
     return false;
   }
+  db.run("COMMIT;");
+  return true;
+}
+
+/** 
+ * Remove Car repository.
+ *
+ * Params:
+ *   db = car intalls database
+ *   url = repo to remove
+ */
+bool removeRepo(Database db, string url) {
+  db.run("BEGIN TRANSACTION;");
+
+  try {
+    db.execute("DELETE FROM repos WHERE url = (?)", url);
+  } catch (SqliteException e) {
+    db.run("ROLLBACK;");
+    return false;
+  }
+
   db.run("COMMIT;");
   return true;
 }

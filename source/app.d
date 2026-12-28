@@ -129,6 +129,26 @@ int main(string[] args) {
 
         ops ~= op;
         continue;
+      } else if (accessArgsMember(i) == "add") {
+        i++;
+
+        Operation op;
+        op.type = OperationType.RepoAdd;
+        op.selections = [accessArgsMember(i)];
+        i++;
+
+        ops ~= op;
+        continue;
+      } else if (accessArgsMember(i) == "delete") {
+        i++;
+
+        Operation op;
+        op.type = OperationType.RepoRemove;
+        op.selections = [accessArgsMember(i)];
+        i++;
+
+        ops ~= op;
+        continue;
       } else if (accessArgsMember(i) == "listup") {
         i++;
 

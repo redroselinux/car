@@ -90,7 +90,7 @@ class Rac {
   }
 
   /// Loggers stored from the constructor.
-  private LogFunctions loggers;
+  public LogFunctions loggers;
 
   /// Root directory of the system for extracting and basing configDir
   private string root;
@@ -152,7 +152,7 @@ class Rac {
     if (!db.writeRepos(
       pickRepositories(
         db, interactive, url, loggers
-      ), loggers
+      ), loggers, true
     )) {
       result.code = 1;
     }

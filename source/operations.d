@@ -15,7 +15,8 @@ struct Operation {
 enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
   Delete, InitRepos, Listup, UpdateSys, InstallAppImage,
-  ListRepos, SearchRepoPackages, RepoPackageInfo
+  ListRepos, SearchRepoPackages, RepoPackageInfo,
+  RepoAdd, RepoRemove
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -131,6 +132,16 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       if (pkgInfo.license.length != 0) log.info(pkgInfo.license);
       if (pkgInfo.url.length != 0) log.info("\033[1mdownload\033[0m " ~ pkgInfo.url);
       if (pkgInfo.checksum.length != 0) log.info("\033[1mSHA256\033[0m " ~ pkgInfo.checksum);
+    } else if (op.type == OperationType.RepoAdd) {
+      auto result = rac.db.writeRepos([op.selections[0]], rac.loggers, false);
+      log.ok("Added " ~ op.selections[0]);
+      log.info("Run 'car repo listup' to update the packagelist");
+      if (!result) allops_result = 1;
+    } else if (op.type == OperationType.RepoRemove) {
+      auto result = rac.db.removeRepo(op.selections[0]);
+      log.ok("Removed " ~ op.selections[0]);
+      log.info("Run 'car repo listup' to update the packagelist");
+      if (!result) allops_result = 1;
     }
   }
 
