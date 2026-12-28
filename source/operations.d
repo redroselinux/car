@@ -14,7 +14,7 @@ struct Operation {
 
 enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
-  Delete, InitRepos, Listup, UpdateSys
+  Delete, InitRepos, Listup, UpdateSys, InstallAppImage
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -57,17 +57,22 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
     if (
       op.type == OperationType.InstallLocal || 
       op.type == OperationType.InstallRemote ||
-      op.type == OperationType.ConvertDebInstall
+      op.type == OperationType.ConvertDebInstall ||
+      op.type == OperationType.InstallAppImage
     ) {
       "install packages".rootCheckWrap(root);
 
       PackageInstallType[string] packages;
 
+      // Eminem: But don't let 'em say you ain't beautiful
+      // This piece of uhhh:
       PackageInstallType installType = op.type == OperationType.InstallLocal
         ? PackageInstallType.Local
         : (op.type == OperationType.ConvertDebInstall
-          ? PackageInstallType.ConvertLocal 
-          : PackageInstallType.Remote);
+          ? PackageInstallType.ConvertDebLocal 
+          : (op.type == OperationType.InstallAppImage 
+            ? PackageInstallType.AppImage 
+            : PackageInstallType.Remote));
 
       foreach (path; op.selections) {
         packages[path] = installType;

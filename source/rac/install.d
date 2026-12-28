@@ -1,7 +1,11 @@
 module rac.install;
-import std.file : dirEntries, exists, isDir, mkdirRecurse, readText, remove, rename, rmdirRecurse, SpanMode, write;
-import std.string : fromStringz, indexOf, split, splitLines, strip, toLower, toStringz;
-import std.path : absolutePath, baseName, buildPath, relativePath, stripExtension;
+import std.file : copy, dirEntries, exists, isDir, mkdirRecurse, 
+       readText, remove, rename, rmdirRecurse, SpanMode, write,
+       getAttributes, setAttributes;
+import std.string : fromStringz, indexOf, split, splitLines, 
+       strip, toLower, toStringz;
+import std.path : absolutePath, baseName, 
+       buildPath, relativePath, stripExtension;
 import std.algorithm : canFind, findSplit, startsWith;
 import std.datetime.stopwatch : AutoStart, StopWatch;
 import std.exception : collectException, enforce;
@@ -10,12 +14,13 @@ import std.process : Config, execute;
 import std.digest.sha : sha256Of;
 import std.digest : toHexString;
 import std.net.curl : download;
+import std.conv : to, octal;
 import std.stdio : File;
 import std.uni : sicmp;
-import std.conv : to;
 import rac.database;
 import rac.formats;
 import libarchive;
+import std.array;
 import d2sqlite3;
 import std.json;
 import rac;
@@ -581,4 +586,65 @@ int convertFromDpkg(
     loggers.error("Failed to convert " ~ dotDebFile ~ ": " ~ e.msg);
     return 1;
   }
+}
+
+int installAppImage(
+  string dotAppImageFile, 
+  LogFunctions loggers,
+  string root = "/",
+  Database db
+) {
+  string[] files;
+
+  if (!exists(dotAppImageFile)) {
+    loggers.error(dotAppImageFile ~ " does not exist.");
+    return 2;
+  }
+
+  string nloc = root ~ "/usr/bin/" ~ baseName(dotAppImageFile);
+  copy(dotAppImageFile, nloc);
+  nloc.setAttributes(nloc.getAttributes | octal!700);
+
+  files ~= nloc;
+
+  auto getDesktopFile = execute([nloc, "--appimage-extract"]);
+  if (getDesktopFile.status != 0) {
+    loggers.error("Failed to get .desktop file.");
+    return 1;
+  }
+
+  string desktopFile;
+  foreach (entry; dirEntries("./squashfs-root/", "*.desktop", SpanMode.shallow, false)) {
+    desktopFile = entry.name.absolutePath();
+  }
+  if (desktopFile.length == 0) {
+    loggers.warn("No .desktop file!");
+  } else {
+    string desktopFileContent = readText(desktopFile);
+    string newDesktopFileContent;
+
+    bool execChanged;
+    foreach (line; desktopFileContent.splitLines()) {
+      string newLine = line;
+
+      if (line.startsWith("Exec=")) {
+        newLine = "Exec=" ~ absolutePath(nloc);
+      }
+
+      newDesktopFileContent ~= newLine ~ "\n";
+    }
+
+    string f = root ~ "/usr/share/applications/" ~ baseName(desktopFile);
+    write(f, newDesktopFileContent);
+    files ~= f;
+  }
+
+  rmdirRecurse("./squashfs-root/");
+
+  string base = baseName(nloc.replace(".AppImage", "").replace(".appimage", ""));
+  loggers.ok("Installed \033[1m" ~ dotAppImageFile ~ "\033[0m as " ~ base);
+  auto pkg = new PackageInfo(files, db, base);
+  db.addPackageRecord(pkg, loggers);
+
+  return 0;
 }

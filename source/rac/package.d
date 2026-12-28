@@ -14,7 +14,7 @@ import std.path : baseName, buildPath, stripExtension;
 
 /// Package installation types for packagesInstall
 enum PackageInstallType {
-  Local, Remote, ConvertLocal
+  Local, Remote, ConvertDebLocal, AppImage
 }
 
 struct RacResult {
@@ -220,7 +220,7 @@ class Rac {
           loggers.error("Failed to install " ~ pkg);
           result.code = 1;
         }
-      } else if (type == PackageInstallType.ConvertLocal) {
+      } else if (type == PackageInstallType.ConvertDebLocal) {
         if (convertFromDpkg(pkg, loggers, root, cacheDirRelative) != 0) {
           loggers.error("Failed to convert " ~ pkg);
           result.code = 1;
@@ -231,6 +231,12 @@ class Rac {
         if (installPackageFromFile(converted, loggers, db, root, false, "", cacheDirRelative) != 0) {
           loggers.error("Failed to install converted package " ~ pkg);
           result.code = 1;
+        }
+      } else if (type == PackageInstallType.AppImage) {
+        if (installAppImage(pkg, loggers, root, db) != 0) {
+          loggers.error("Failed to install " ~ pkg);
+          result.code = 1;
+          continue;
         }
       }
     }

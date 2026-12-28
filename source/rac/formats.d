@@ -136,6 +136,17 @@ class PackageInfo {
     this.db = db;
   }
 
+
+  /** 
+   * Constructor for AppImage installations
+   */
+  public this(string[] files, Database db, string basename) {
+    this.installedFiles = files;
+    this.packageName = basename;
+    this.packageVersionString = "1.0.0+unknown.appimage.installation";
+    this.packageVersion = SemVer(this.packageVersionString);
+  }
+
   /**
    * Using functions in rac.database, write all the package
    * fields to the Car database.

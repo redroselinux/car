@@ -10,7 +10,8 @@ bool isCommand(string arg) {
   return (
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
-    arg == "--never-interact" || arg == "update" || arg == "--debian"
+    arg == "--never-interact" || arg == "update" || 
+    arg == "--debian" || arg == "--appimage"
   );
 }
 
@@ -65,6 +66,9 @@ int main(string[] args) {
         i++;
       } else if (i < args.length && args[i] == "--debian") {
         op.type = OperationType.ConvertDebInstall;
+        i++;
+      } else if (i < args.length && args[i] == "--appimage") {
+        op.type = OperationType.InstallAppImage;
         i++;
       } else {
         op.type = OperationType.InstallRemote;
