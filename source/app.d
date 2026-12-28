@@ -42,6 +42,27 @@ int main(string[] args) {
 
   size_t i = 1;
 
+  void oneArgBranchHandler(OperationType t) {
+    i++;
+
+    Operation op;
+    op.type = t;
+    op.selections = [accessArgsMember(i)];
+    i++;
+
+    ops ~= op;
+  }
+
+  void zeroArgBranchHandler(OperationType t, string selection = "") {
+    i++;
+
+    Operation op;
+    op.type = t;
+    if (selection.length != 0) op.selections = [selection];
+
+    ops ~= op;
+  }
+
   while (i < args.length) {
     string arg = args[i++];
 
@@ -119,74 +140,31 @@ int main(string[] args) {
           lfuncs
         );
       } else if (accessArgsMember(i) == "pick") {
-        i++;
-
-        Operation op;
-        op.type = OperationType.InitRepos;
-
-        // TODO: settable url
-        op.selections ~= "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json";
-
-        ops ~= op;
+        zeroArgBranchHandler(
+          OperationType.InitRepos, 
+          "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json"
+        );
         continue;
       } else if (accessArgsMember(i) == "add") {
-        i++;
-
-        Operation op;
-        op.type = OperationType.RepoAdd;
-        op.selections = [accessArgsMember(i)];
-        i++;
-
-        ops ~= op;
+        oneArgBranchHandler(OperationType.RepoAdd);
         continue;
       } else if (accessArgsMember(i) == "delete") {
-        i++;
-
-        Operation op;
-        op.type = OperationType.RepoRemove;
-        op.selections = [accessArgsMember(i)];
-        i++;
-
-        ops ~= op;
+        oneArgBranchHandler(OperationType.RepoRemove);
         continue;
       } else if (accessArgsMember(i) == "listup") {
-        i++;
-
-        Operation op;
-        op.type = OperationType.Listup;
-
-        ops ~= op;
+        zeroArgBranchHandler(OperationType.Listup);
         continue;
       } else if (accessArgsMember(i) == "list") {
-        i++;
-
-        Operation op;
-        op.type = OperationType.ListRepos;
-
-        ops ~= op;
+        zeroArgBranchHandler(OperationType.ListRepos);
         continue;
       } else if (accessArgsMember(i) == "package") {
         i++;
 
         if (accessArgsMember(i) == "search") {
-          i++;
-
-          Operation op;
-          op.type = OperationType.SearchRepoPackages;
-          op.selections = [accessArgsMember(i)];
-          i++;
-
-          ops ~= op;
+          oneArgBranchHandler(OperationType.SearchRepoPackages);
           continue;
         } else if (accessArgsMember(i) == "info") {
-          i++;
-
-          Operation op;
-          op.type = OperationType.RepoPackageInfo;
-          op.selections = [accessArgsMember(i)];
-          i++;
-
-          ops ~= op;
+          oneArgBranchHandler(OperationType.RepoPackageInfo);
           continue;
         }
       } else {
@@ -198,9 +176,7 @@ int main(string[] args) {
     }
 
     if (arg == "update") {
-      Operation op;
-      op.type = OperationType.UpdateSys;
-      ops ~= op;
+      zeroArgBranchHandler(OperationType.UpdateSys);
       continue;
     }
 
