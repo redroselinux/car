@@ -256,7 +256,7 @@ int main(string[] args) {
         Operation op;
         op.type = OperationType.InitRepos;
 
-        string selection1 = "";
+        string selection1 = "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json";
         string selection2 = "";
 
         if (i < args.length && !isCommand(args[i])) {
