@@ -24,7 +24,7 @@ int main(string[] args) {
   }
 
   if (args[1] == "--help") {
-    log.info("Car 4.0");
+    log.info("Car 4.0.2");
     log.info("Authors");
     log.verbose("mostypc123 <mostypc123@redroselinux.org>\n");
 
@@ -74,6 +74,8 @@ int main(string[] args) {
       );
     }
 
+    command("--never-interact", "Do not use interactive elements");
+    
     command("--help", "Show a help message.", "This help message is also used to generate these docs!");
 
     command(

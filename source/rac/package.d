@@ -201,7 +201,7 @@ class Rac {
       );
 
       CREATE TABLE IF NOT EXISTS installed_files (
-        path STRING NOT NULL UNIQUE,
+        path STRING NOT NULL,
         package STRING NOT NULL
       );
 
