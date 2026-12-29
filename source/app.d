@@ -80,9 +80,10 @@ int main(string[] args) {
       "pick", "Pick from Car repositories for initialization.", (
         "Car comes without any repositories set up for you. In this state, you can" ~
         "only install local packages. This command shows some repos you can select " ~
-        "for remote packages."
-      ), "repo")
-    ;
+        "for remote packages. \nYou can also use a local file for this, used in the " ~
+        "Redrose installer which runs completely offline."
+      ), "repo", "(--local <file>)"
+    );
     command("add", "Add a repository by URL.", "", "repo", "<url>");
     command("delete", "Remove a repository by URL.", "", "repo", "<url>");
     command(
