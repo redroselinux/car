@@ -256,12 +256,16 @@ int main(string[] args) {
         Operation op;
         op.type = OperationType.InitRepos;
 
-        string selection1 = accessArgsMember(i++);
+        string selection1 = "";
         string selection2 = "";
 
-        if (selection1 == "--local") {
-          selection1 = accessArgsMember(i++);
-          selection2 = "installer";
+        if (i < args.length && !isCommand(args[i])) {
+          selection1 = args[i++];
+
+          if (selection1 == "--local") {
+            selection1 = accessArgsMember(i++);
+            selection2 = "installer";
+          }
         }
 
         op.selections ~= selection1;
