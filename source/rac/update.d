@@ -1,4 +1,5 @@
 module rac.update;
+import std.algorithm.searching : canFind;
 import std.string : join, strip;
 import rac.database;
 import rac.install;
@@ -24,7 +25,8 @@ int updateSystem(
   ref LogFunctions loggers, 
   string root = "/", 
   string cacheDir = "/var/cache/car",
-  bool interactive = true
+  bool interactive = true,
+  string[] brakedPkgs = []
 ) {
   // first update repos
   if (!listup(db.getRepos(), db, loggers)) return 1;
@@ -33,6 +35,11 @@ int updateSystem(
   foreach (pkg, ver; db.getInstalledPackages()) {
     auto inPackageList = db.getPackage(pkg);
     if (strip(inPackageList.ver) != strip(ver)) {
+      if (brakedPkgs.canFind(pkg)) {
+        loggers.warn("Skipping " ~ pkg ~ ", package is braked");
+        continue;
+      }
+
       toUpdate ~= pkg;
     }
   }

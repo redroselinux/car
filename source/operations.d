@@ -16,7 +16,7 @@ enum OperationType {
   InstallLocal, InstallRemote, ConvertDebInstall,
   Delete, InitRepos, Listup, UpdateSys, InstallAppImage,
   ListRepos, SearchRepoPackages, RepoPackageInfo,
-  RepoAdd, RepoRemove
+  RepoAdd, RepoRemove, Brake, Release
 }
 
 private void rootCheckWrap(string reason, string root) {
@@ -142,6 +142,16 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
       log.ok("Removed " ~ op.selections[0]);
       log.info("Run 'car repo listup' to update the packagelist");
       if (!result) allops_result = 1;
+    } else if (op.type == OperationType.Brake) {
+      "brake packages".rootCheckWrap(root);
+
+      auto result = rac.brakePkg(op.selections[0]);
+      if (result.code != 0) allops_result = 1;
+    } else if (op.type == OperationType.Release) {
+      "release packages".rootCheckWrap(root);
+
+      auto result = rac.releasePkg(op.selections[0]);
+      if (result.code != 0) allops_result = 1;
     }
   }
 

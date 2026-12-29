@@ -305,3 +305,44 @@ string[string] getInstalledPackages(Database db) {
 
   return packages;
 }
+
+bool brakePackage(Database db, string pkg) {
+  db.run("BEGIN TRANSACTION;");
+
+  try {
+    db.execute("INSERT OR REPLACE INTO brakes (name) VALUES (?)", pkg);
+  } catch (SqliteException) {
+    db.run("ROLLBACK;");
+    return false;
+  }
+
+  db.run("COMMIT;");
+  return true;
+}
+
+bool releasePackage(Database db, string pkg) {
+  db.run("BEGIN TRANSACTION;");
+
+  try {
+    db.execute("DELETE FROM brakes WHERE name = (?)", pkg);
+  } catch (SqliteException) {
+    db.run("ROLLBACK;");
+    return false;
+  }
+
+  db.run("COMMIT;");
+  return true;
+}
+
+// absolutely not copy paste from other return array db func !!! /j
+string[] getBraked(Database db) {
+  auto stmt = db.prepare("SELECT * FROM brakes");
+
+  string[] files;
+
+  foreach (row; stmt.execute()) {
+    files ~= row.peek!string(0);
+  }
+
+  return files;
+}

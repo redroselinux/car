@@ -10,7 +10,8 @@ bool isCommand(string arg) {
     arg == "install" || arg == "delete" || arg == "repo" ||
     arg == "generate" || arg == "listup" || arg == "--root" ||
     arg == "--never-interact" || arg == "update" || arg == "--help" || 
-    arg == "--debian" || arg == "--appimage" || arg == "list"
+    arg == "--debian" || arg == "--appimage" || arg == "list" ||
+    arg == "brake" || arg == "release"
   );
 }
 
@@ -127,6 +128,9 @@ int main(string[] args) {
       )
     );
 
+    command("brake", "Stop a package from being changed in any way", "", "", "<package>");
+    command("release", "Release a package after using the `brake` command", "", "", "<package>");
+
     debug "CAR_GENERATED_DOCS.md".write(markdownDocs);
 
     return 0;
@@ -156,19 +160,14 @@ int main(string[] args) {
   size_t i = 1;
 
   void oneArgBranchHandler(OperationType t) {
-    i++;
-
     Operation op;
     op.type = t;
-    op.selections = [accessArgsMember(i)];
-    i++;
+    op.selections = [accessArgsMember(i++)];
 
     ops ~= op;
   }
 
   void zeroArgBranchHandler(OperationType t, string selection = "") {
-    i++;
-
     Operation op;
     op.type = t;
     if (selection.length != 0) op.selections = [selection];
@@ -237,14 +236,14 @@ int main(string[] args) {
     }
 
     if (arg == "repo") {
-      if (accessArgsMember(i) == "generate") {
+      string sub = accessArgsMember(i++);
+
+      if (sub == "generate") {
         auto lfuncs = LogFunctions(
           &log.verbose, &log.error,
           &log.info, &log.warn,
           &log.done, &log.ok, &log.ask
         );
-
-        i++;
 
         generatePackageList(
           accessArgsMember(i++),
@@ -252,33 +251,34 @@ int main(string[] args) {
           accessArgsMember(i++),
           lfuncs
         );
-      } else if (accessArgsMember(i) == "pick") {
+      } else if (sub == "pick") {
         zeroArgBranchHandler(
           OperationType.InitRepos, 
           "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json"
         );
         continue;
-      } else if (accessArgsMember(i) == "add") {
+      } else if (sub == "add") {
         oneArgBranchHandler(OperationType.RepoAdd);
         continue;
-      } else if (accessArgsMember(i) == "delete") {
+      } else if (sub == "delete") {
         oneArgBranchHandler(OperationType.RepoRemove);
         continue;
-      } else if (accessArgsMember(i) == "listup") {
+      } else if (sub == "listup") {
         zeroArgBranchHandler(OperationType.Listup);
         continue;
-      } else if (accessArgsMember(i) == "list") {
+      } else if (sub == "list") {
         zeroArgBranchHandler(OperationType.ListRepos);
         continue;
-      } else if (accessArgsMember(i) == "package") {
-        i++;
+      } else if (sub == "package") {
+        string action = accessArgsMember(i++);
 
-        if (accessArgsMember(i) == "search") {
+        if (action == "search") {
           oneArgBranchHandler(OperationType.SearchRepoPackages);
-          continue;
-        } else if (accessArgsMember(i) == "info") {
+        } else if (action == "info") {
           oneArgBranchHandler(OperationType.RepoPackageInfo);
-          continue;
+        } else {
+          log.error("Invalid arguments");
+          return 2;
         }
       } else {
         log.error("Invalid arguments");
@@ -290,6 +290,12 @@ int main(string[] args) {
 
     if (arg == "update") {
       zeroArgBranchHandler(OperationType.UpdateSys);
+      continue;
+    } else if (arg == "brake") {
+      oneArgBranchHandler(OperationType.Brake);
+      continue;
+    } else if (arg == "release") {
+      oneArgBranchHandler(OperationType.Release);
       continue;
     }
 

@@ -9,6 +9,7 @@ import std.conv : to;
 import std.file : mkdirRecurse;
 import std.string :replace;
 import std.path : baseName, buildPath, stripExtension;
+import std.algorithm.searching : canFind;
 
 /// Main module for Rac including the main class and some other stuff
 
@@ -82,6 +83,8 @@ class Rac {
 
     this.interactive = interactive;
 
+    reloadBrakedPkgs();
+
     initTimer.stop();
     auto t = (initTimer.peek.total!"usecs" + 50) / 100;
     loggers.ok(
@@ -109,6 +112,23 @@ class Rac {
 
   /// Use interactive elements.
   private bool interactive;
+
+  /// Braked (in common words, pinned) packages
+  private string[] brakedPkgs;
+
+  /// Reload braked packages list
+  public final void reloadBrakedPkgs() {
+    brakedPkgs = db.getBraked();
+  }
+
+  private int preOpCall(string pkg) {
+    if (brakedPkgs.canFind(pkg)) {
+      loggers.error("Package " ~ pkg ~ " is braked.");
+      return 1;
+    }
+
+    return 0;
+  }
 
   /**
    * Update everything that is based on rootDir and rootDir itself.
@@ -196,6 +216,10 @@ class Rac {
       CREATE TABLE IF NOT EXISTS repos (
         url STRING NOT NULL UNIQUE
       );
+
+      CREATE TABLE IF NOT EXISTS brakes (
+        name STRING NOT NULL UNIQUE
+      );
     `);
   }
 
@@ -210,6 +234,11 @@ class Rac {
     result.code = 0;
 
     foreach (pkg, type; packages) {
+      if (preOpCall(pkg) != 0) {
+        result.code = 1;
+        return result;
+      }
+
       if (type == PackageInstallType.Local) {
         if (installPackageFromFile(pkg, loggers, db, root, false, "", cacheDirRelative) != 0) {
           loggers.error("Failed to install " ~ pkg);
@@ -255,6 +284,11 @@ class Rac {
     result.code = 0;
 
     foreach (pkg; packages) {
+      if (preOpCall(pkg) != 0) {
+        result.code = 1;
+        return result;
+      }
+
       if (deleteInstalledPackage(pkg, loggers, db, root) != 0) {
         loggers.error("Failed to delete " ~ pkg);
         result.code = 1;
@@ -279,7 +313,37 @@ class Rac {
   // Update the system.
   public RacResult updateSys() {
     RacResult result;
-    result.code = updateSystem(db, loggers, root, cacheDirRelative, interactive);
+    result.code = updateSystem(db, loggers, root, cacheDirRelative, interactive, brakedPkgs);
+
+    return result;
+  }
+
+  public RacResult brakePkg(string name) {
+    RacResult result;
+    result.code = db.brakePackage(name) ? 0 : 1;
+
+    if (result.code == 0) {
+      loggers.ok("Braked " ~ name);
+    } else {
+      loggers.error("Failed to brake " ~ name);
+    }
+
+    reloadBrakedPkgs();
+
+    return result;
+  }
+
+  public RacResult releasePkg(string name) {
+    RacResult result;
+    result.code = db.releasePackage(name) ? 0 : 1;
+
+    if (result.code == 0) {
+      loggers.ok("Released " ~ name);
+    } else {
+      loggers.error("Failed to release " ~ name);
+    }
+
+    reloadBrakedPkgs();
 
     return result;
   }
