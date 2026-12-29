@@ -15,5 +15,22 @@
 	"dependencies": {
 		"d2sqlite3": "~>1.0.0",
 		"semver": "~>0.8.0"
-	}
+	},
+	"configurations": [
+		{
+			"name": "application",
+			"targetType": "executable",
+			"mainSourceFile": "source/app.d"
+		},
+		{
+			"name": "library",
+			"targetType": "library",
+			"excludedSourceFiles": [
+				"source/app.d", 
+				"source/log.d", 
+				"source/operations.d", 
+				"source/utils.d"
+			]
+		}
+	]
 }
