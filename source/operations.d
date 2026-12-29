@@ -90,7 +90,7 @@ int runOperations(Operation[] ops, string root, bool neverInteract) {
     } else if (op.type == OperationType.InitRepos) {
       "edit repos".rootCheckWrap(root);
 
-      int result = rac.initRepos(op.selections[0]).code;
+      int result = rac.initRepos(op.selections[0], op.selections[1] == "installer" ? true : false).code;
       if (result != 0) allops_result = result;
     } else if (op.type == OperationType.Listup) {
       "edit repos".rootCheckWrap(root);

@@ -45,11 +45,18 @@ struct RepoPickerNode {
  * Params:
  *   db = database of car installs
  *   interactive = if false, never ask the user anything
- *   url = repos.json link
+ *   url = repos.json link or file path with offline set to true
  *   loggers = log funcs as always
+ *   offline = use url as a file path
  */
-string[] pickRepositories(Database db, bool interactive, string url, ref LogFunctions loggers) {
-  auto repos = parseJSON(get(url));
+string[] pickRepositories(
+  Database db, 
+  bool interactive, 
+  string url,
+  ref LogFunctions loggers,
+  bool offline = false
+) {
+  JSONValue repos = offline ? parseJSON(readText(url)) : parseJSON(get(url));
 
   string[] selectedAdd;
   RepoPickerNode[] options;

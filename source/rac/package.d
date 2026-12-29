@@ -164,14 +164,15 @@ class Rac {
    *
    * Params:
    *   url = link to repos.json
+   *   offline = use a file instead of an url
    */
-  public RacResult initRepos(string url) {
+  public RacResult initRepos(string url, bool offline) {
     RacResult result;
     result.code = 0;
     
     if (!db.writeRepos(
       pickRepositories(
-        db, interactive, url, loggers
+        db, interactive, url, loggers, offline
       ), loggers, true
     )) {
       result.code = 1;

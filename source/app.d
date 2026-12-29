@@ -252,10 +252,21 @@ int main(string[] args) {
           lfuncs
         );
       } else if (sub == "pick") {
-        zeroArgBranchHandler(
-          OperationType.InitRepos, 
-          "https://github.com/redroselinux/car3-pkgs/raw/refs/heads/main/repos.json"
-        );
+        Operation op;
+        op.type = OperationType.InitRepos;
+
+        string selection1 = accessArgsMember(i++);
+        string selection2 = "";
+
+        if (selection1 == "--local") {
+          selection1 = accessArgsMember(i++);
+          selection2 = "installer";
+        }
+
+        op.selections ~= selection1;
+        op.selections ~= selection2;
+
+        ops ~= op;
         continue;
       } else if (sub == "add") {
         oneArgBranchHandler(OperationType.RepoAdd);
