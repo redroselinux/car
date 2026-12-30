@@ -76,7 +76,7 @@ class Rac {
     this.configDirRelative = configDir;
     this.cacheDirRelative = cacheDir;
     this.configDir = root ~ configDirRelative;
-    this.cacheDir = root ~ cacheDirRelative;
+    this.cacheDir = cacheDirectoryPath(root, cacheDirRelative);
 
     initRac();
     initDatabase();
@@ -140,7 +140,7 @@ class Rac {
   public void updateRootDir(string root) {
     this.root = root;
     this.configDir = root ~ configDirRelative;
-    this.cacheDir = root ~ cacheDirRelative;
+    this.cacheDir = cacheDirectoryPath(root, cacheDirRelative);
 
     initRac();
     initDatabase();

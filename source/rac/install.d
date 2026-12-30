@@ -25,12 +25,17 @@ import d2sqlite3;
 import std.json;
 import rac;
 
-private string rootedPath(string root, string path) {
+string rootedPath(string root, string path) {
   while (path.length > 0 && path[0] == '/') path = path[1 .. $];
   while (root.length > 1 && root[$ - 1] == '/') root = root[0 .. $ - 1];
   if (root == "") return "/" ~ path;
   if (root == "/") return "/" ~ path;
   return root ~ "/" ~ path;
+}
+
+string cacheDirectoryPath(string root, string path) {
+  if (path.length > 0 && path[0] != '/') return absolutePath(path);
+  return rootedPath(root, path);
 }
 
 /// This module contains functions related to installing packages.
@@ -350,7 +355,7 @@ int cachePackage(
 
   // packages are stored in this way:
   // {cache dir}/{package name}/{package version}.car.tar.zst
-  string fileDir = rootedPath(root, cacheDir) ~ "/" ~ pkg.pkg;
+  string fileDir = cacheDirectoryPath(root, cacheDir) ~ "/" ~ pkg.pkg;
   mkdirRecurse(fileDir);
   string filePath = fileDir ~ "/" ~ pkg.ver ~ ".car.tar.zst";
 
@@ -380,7 +385,7 @@ bool isCached(
   string cacheDir,
   string root = "/"
 ) {
-  return exists(rootedPath(root, cacheDir) ~ "/" ~ pkg ~ "/" ~ ver ~ ".car.tar.zst");
+  return exists(cacheDirectoryPath(root, cacheDir) ~ "/" ~ pkg ~ "/" ~ ver ~ ".car.tar.zst");
 }
 
 /** 
@@ -415,7 +420,7 @@ int installRemotePackage(
     if (res != true) return res;
   }
 
-  string file = rootedPath(root, cacheDir) ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
+  string file = cacheDirectoryPath(root, cacheDir) ~ "/" ~ pkg.pkg ~ "/" ~ ver ~ ".car.tar.zst";
   int result = installPackageFromFile(file, loggers, db, root, update, name, cacheDir, ver);
   if (result != 0 && exists(file)) {
     loggers.warn("Cached package " ~ name ~ " failed validation; retrying download");
@@ -495,7 +500,7 @@ int convertFromDpkg(
       return 1;
     }
  
-    string outDir = absolutePath(rootedPath(root, cacheDir));
+    string outDir = cacheDirectoryPath(root, cacheDir);
     string work = outDir ~ "/convert-deb.tmp";
     if (exists(work)) rmdirRecurse(work);
     mkdirRecurse(work);

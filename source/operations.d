@@ -43,10 +43,10 @@ private void rootCheckWrap(string reason, string root) {
  * See_Also:
  *   Operation
  */
-int runOperations(Operation[] ops, string root, bool neverInteract) {
+int runOperations(Operation[] ops, string root, string cache, bool neverInteract) {
   Rac rac = new Rac(
     &log.verbose, &log.error, &log.info, &log.warn,
-    &log.done, &log.ok, &log.ask, root, "/etc/car", "/var/cache/car", !neverInteract
+    &log.done, &log.ok, &log.ask, root, "/etc/car", cache, !neverInteract
   );
 
   int am = 0;

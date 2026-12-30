@@ -11,7 +11,7 @@ bool isCommand(string arg) {
     arg == "generate" || arg == "listup" || arg == "--root" ||
     arg == "--never-interact" || arg == "update" || arg == "--help" || 
     arg == "--debian" || arg == "--appimage" || arg == "list" ||
-    arg == "brake" || arg == "release"
+    arg == "brake" || arg == "release" || arg == "--cache-dir"
   );
 }
 
@@ -75,6 +75,8 @@ int main(string[] args) {
     }
 
     command("--never-interact", "Do not use interactive elements");
+    command("--root", "Set a different root directory");
+    command("--cache-dir", "Set a different cache dir (relative paths use the current directory)");
     
     command("--help", "Show a help message.", "This help message is also used to generate these docs!");
 
@@ -157,6 +159,7 @@ int main(string[] args) {
   }
 
   string root = "/";
+  string cacheDir = "/var/cache/car";
   bool neverInteract = false;
   Operation[] ops;
 
@@ -192,6 +195,12 @@ int main(string[] args) {
       continue;
     }
 
+    if (arg == "--cache-dir") {
+      cacheDir = accessArgsMember(i);
+      i++;
+      continue;
+    }
+
     if (arg == "install") {
       Operation op;
 
@@ -208,7 +217,14 @@ int main(string[] args) {
         op.type = OperationType.InstallRemote;
       }
 
-      while (i < args.length && !isCommand(args[i])) {
+      while (i < args.length) {
+        if (args[i] == "--cache-dir") {
+          cacheDir = accessArgsMember(i + 1);
+          i += 2;
+          continue;
+        }
+
+        if (isCommand(args[i])) break;
         op.selections ~= args[i++];
       }
 
@@ -321,5 +337,5 @@ int main(string[] args) {
     return 2;
   }
 
-  return ops.length > 0 ? runOperations(ops, root, neverInteract) : 0;
+  return ops.length > 0 ? runOperations(ops, root, cacheDir, neverInteract) : 0;
 }
